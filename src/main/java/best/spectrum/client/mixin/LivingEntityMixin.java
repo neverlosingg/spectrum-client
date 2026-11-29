@@ -1,0 +1,40 @@
+/*
+ * Copyright (c) 2026 Spectrum Development
+ * Licensed under CC BY-NC-SA 4.0. See LICENSE for details.
+ * SPDX-License-Identifier: CC-BY-NC-SA-4.0
+ */
+
+package best.spectrum.client.mixin;
+
+import best.spectrum.client.event.EventManager;
+import best.spectrum.client.event.JumpEvent;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(LivingEntity.class)
+abstract class LivingEntityMixin {
+    @Inject(method = "jumpFromGround", at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/LivingEntity;getDeltaMovement()Lnet/minecraft/world/phys/Vec3;"
+    ), cancellable = true)
+    private void spectrum$preJump(CallbackInfo callback) {
+        if ((Object) this instanceof LocalPlayer player) {
+            JumpEvent.PRE event = new JumpEvent.PRE(player);
+            EventManager.getInstance().post(event);
+            if (event.isCancelled()) {
+                callback.cancel();
+            }
+        }
+    }
+
+    @Inject(method = "jumpFromGround", at = @At("TAIL"))
+    private void spectrum$postJump(CallbackInfo callback) {
+        if ((Object) this instanceof LocalPlayer player) {
+            EventManager.getInstance().post(new JumpEvent.POST(player));
+        }
+    }
+}

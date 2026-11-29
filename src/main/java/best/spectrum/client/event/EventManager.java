@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/** Synchronous event dispatch and listener registration are owned by the Minecraft client thread. */
 public final class EventManager {
     private static final Logger LOGGER = LoggerFactory.getLogger(SpectrumClient.MOD_ID);
     private static final EventManager INSTANCE = new EventManager();
@@ -94,6 +93,9 @@ public final class EventManager {
                 LOGGER.error("Event handler {} threw", handler.method, failure.getCause());
             } catch (IllegalAccessException failure) {
                 LOGGER.error("Cannot invoke event handler {}", handler.method, failure);
+            }
+            if (event instanceof ICancellable cancellable && cancellable.isCancelled()) {
+                return;
             }
         }
     }

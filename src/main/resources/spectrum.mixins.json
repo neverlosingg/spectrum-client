@@ -4,11 +4,16 @@
     "compatibilityLevel": "JAVA_25",
     "client": [
         "ChatScreenMixin",
+        "ClientPacketListenerMixin",
         "CommandSuggestionsMixin",
+        "GuiMixin",
         "KeyboardHandlerMixin",
+        "LevelRendererMixin",
+        "LivingEntityMixin",
         "LocalPlayerMixin",
         "MinecraftMixin",
         "MouseHandlerMixin",
+        "MultiPlayerGameModeMixin",
         "SuggestionBoxInvoker"
     ],
     "injectors": {

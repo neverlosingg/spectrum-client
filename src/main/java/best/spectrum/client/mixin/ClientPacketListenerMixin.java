@@ -1,0 +1,51 @@
+/*
+ * Copyright (c) 2026 Spectrum Development
+ * Licensed under CC BY-NC-SA 4.0. See LICENSE for details.
+ * SPDX-License-Identifier: CC-BY-NC-SA-4.0
+ */
+
+package best.spectrum.client.mixin;
+
+import best.spectrum.client.event.EventManager;
+import best.spectrum.client.event.TeleportEvent;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.Relative;
+import net.minecraft.world.phys.Vec3;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.Set;
+
+@Mixin(ClientPacketListener.class)
+abstract class ClientPacketListenerMixin {
+    @WrapOperation(method = "handleMovePlayer", at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;setValuesFromPositionPacket("
+                    + "Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;Lnet/minecraft/world/entity/Entity;Z)Z"
+    ))
+    private boolean spectrum$captureTeleport(PositionMoveRotation change, Set<Relative> relatives, Entity entity,
+                                             boolean interpolate, Operation<Boolean> original,
+                                             @Share("teleport") LocalRef<TeleportEvent> teleport) {
+        Vec3 previous = entity.position();
+        boolean result = original.call(change, relatives, entity, interpolate);
+        teleport.set(new TeleportEvent((LocalPlayer) entity, previous, entity.position()));
+        return result;
+    }
+
+    @Inject(method = "handleMovePlayer", at = @At("TAIL"))
+    private void spectrum$postTeleport(CallbackInfo callback, @Share("teleport") LocalRef<TeleportEvent> teleport) {
+        TeleportEvent event = teleport.get();
+        if (event != null) {
+            EventManager.getInstance().post(event);
+        }
+    }
+}

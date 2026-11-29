@@ -20,12 +20,12 @@ public final class Sprint extends Module {
     }
 
     @Subscribe
-    private void onPreTick(TickEvent.Pre event) {
+    private void onTick(TickEvent.Pre event) {
         requestedPlayer = event.minecraft().player;
     }
 
     @Subscribe
-    private void onPostTick(TickEvent.Post event) {
+    private void onTick(TickEvent.Post event) {
         requestedPlayer = null;
     }
 
