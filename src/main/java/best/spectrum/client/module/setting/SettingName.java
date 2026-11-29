@@ -1,0 +1,30 @@
+/*
+ * Copyright (c) 2026 Spectrum Development
+ *
+ * Licensed under CC BY-NC-SA 4.0. See LICENSE for details.
+ * SPDX-License-Identifier: CC-BY-NC-SA-4.0
+ */
+
+package best.spectrum.client.module.setting;
+
+import java.util.Locale;
+import java.util.Objects;
+import java.util.StringJoiner;
+import java.util.regex.Pattern;
+
+record SettingName(String id, String displayName) {
+    private static final Pattern KEY = Pattern.compile("[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*");
+
+    static SettingName fromKey(String key) {
+        Objects.requireNonNull(key, "key");
+        if (!KEY.matcher(key).matches()) {
+            throw new IllegalArgumentException("Expected hyphen-separated alphanumeric tokens: " + key);
+        }
+
+        var displayName = new StringJoiner(" ");
+        for (String token : key.split("-")) {
+            displayName.add(Character.toUpperCase(token.charAt(0)) + token.substring(1));
+        }
+        return new SettingName(key.toLowerCase(Locale.ROOT), displayName.toString());
+    }
+}

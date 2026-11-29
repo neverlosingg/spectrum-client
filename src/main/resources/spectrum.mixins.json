@@ -1,0 +1,13 @@
+{
+    "required": true,
+    "package": "best.spectrum.client.mixin",
+    "compatibilityLevel": "JAVA_25",
+    "client": [
+        "KeyboardHandlerMixin",
+        "LocalPlayerMixin",
+        "MouseHandlerMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

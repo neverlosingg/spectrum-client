@@ -1,0 +1,150 @@
+/*
+ * Copyright (c) 2026 Spectrum Development
+ *
+ * Licensed under CC BY-NC-SA 4.0. See LICENSE for details.
+ * SPDX-License-Identifier: CC-BY-NC-SA-4.0
+ */
+
+package best.spectrum.client.module;
+
+import best.spectrum.client.module.input.Keybind;
+import best.spectrum.client.module.setting.Setting;
+import best.spectrum.client.module.setting.SettingGroup;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+public abstract class Module {
+    private static final Pattern PASCAL_CASE = Pattern.compile("[A-Z][A-Za-z0-9]*");
+    private static final Pattern ACRONYM_BOUNDARY = Pattern.compile("([A-Z])([A-Z][a-z])");
+    private static final Pattern WORD_BOUNDARY = Pattern.compile("([a-z0-9])([A-Z])");
+
+    private final String name;
+    private final String id;
+    private final String description;
+    private final boolean enabledByDefault;
+    private List<SettingGroup> groups = new ArrayList<>();
+    private ModuleCategory category;
+    private Keybind keybind = Keybind.UNBOUND;
+    private boolean enabled;
+    private boolean transitioning;
+
+    protected Module(String name, String description) {
+        this(name, description, false);
+    }
+
+    protected Module(String name, String description, boolean enabledByDefault) {
+        if (!PASCAL_CASE.matcher(name).matches()) {
+            throw new IllegalArgumentException("Module name must be PascalCase: " + name);
+        }
+        this.name = name;
+        id = WORD_BOUNDARY.matcher(ACRONYM_BOUNDARY.matcher(name).replaceAll("$1-$2"))
+                .replaceAll("$1-$2").toLowerCase(Locale.ROOT);
+        this.description = Objects.requireNonNull(description);
+        this.enabledByDefault = enabledByDefault;
+    }
+
+    protected final void addGroup(SettingGroup group) {
+        if (category != null) {
+            throw new IllegalStateException("Module settings are already registered: " + id);
+        }
+        groups.add(Objects.requireNonNull(group));
+    }
+
+    public final String name() {
+        return name;
+    }
+
+    public final String id() {
+        return id;
+    }
+
+    public final String description() {
+        return description;
+    }
+
+    public final ModuleCategory category() {
+        return category;
+    }
+
+    public final List<SettingGroup> groups() {
+        return List.copyOf(groups);
+    }
+
+    public final boolean isEnabled() {
+        return enabled;
+    }
+
+    public final boolean enabledByDefault() {
+        return enabledByDefault;
+    }
+
+    public final Keybind keybind() {
+        return keybind;
+    }
+
+    protected void onEnable() {
+    }
+
+    protected void onDisable() {
+    }
+
+    final void validateRegistration() {
+        if (category != null) {
+            throw new IllegalStateException("Module is already registered: " + id);
+        }
+        Set<String> groupIds = new HashSet<>();
+        Set<String> settingIds = new HashSet<>();
+        for (SettingGroup group : groups) {
+            if (!groupIds.add(group.id())) {
+                throw new IllegalArgumentException("Duplicate setting group " + group.id() + " in " + id);
+            }
+            for (Setting<?> setting : group.settings()) {
+                if (!settingIds.add(setting.id())) {
+                    throw new IllegalArgumentException("Duplicate setting " + setting.id() + " in " + id);
+                }
+            }
+        }
+    }
+
+    final void register(ModuleCategory category) {
+        groups = List.copyOf(groups);
+        this.category = category;
+    }
+
+    final void setEnabled(boolean enabled) {
+        if (transitioning) {
+            throw new IllegalStateException("Reentrant lifecycle transition: " + id);
+        }
+        if (this.enabled == enabled) {
+            return;
+        }
+
+        boolean previous = this.enabled;
+        this.enabled = enabled;
+        transitioning = true;
+        boolean completed = false;
+        try {
+            if (enabled) {
+                onEnable();
+            } else {
+                onDisable();
+            }
+            completed = true;
+        } finally {
+            if (!completed) {
+                this.enabled = previous;
+            }
+            transitioning = false;
+        }
+    }
+
+    final void setKeybind(Keybind keybind) {
+        this.keybind = Objects.requireNonNull(keybind);
+    }
+}

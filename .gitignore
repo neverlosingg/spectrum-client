@@ -1,0 +1,11 @@
+/.gradle/
+/.idea/*
+!/.idea/copyright/
+/.idea/copyright/*
+!/.idea/copyright/Spectrum_Development.xml
+!/.idea/copyright/profiles_settings.xml
+!/.idea/scopes/
+/.idea/scopes/*
+!/.idea/scopes/Java_Sources.xml
+/build/
+/run/

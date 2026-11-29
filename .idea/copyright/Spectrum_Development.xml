@@ -1,0 +1,8 @@
+<component name="CopyrightManager">
+  <copyright>
+    <option name="notice" value="Copyright (c) $today.year Spectrum Development&#10;&#10;Licensed under CC BY-NC-SA 4.0. See LICENSE for details.&#10;SPDX-License-Identifier: CC-BY-NC-SA-4.0" />
+    <option name="keyword" value="Copyright" />
+    <option name="allowReplaceKeyword" value="Spectrum Development" />
+    <option name="myName" value="Spectrum Development" />
+  </copyright>
+</component>
