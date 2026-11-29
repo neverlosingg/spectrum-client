@@ -7,13 +7,15 @@
 
 package best.spectrum.client;
 
-import best.spectrum.client.module.ModuleManager;
+import best.spectrum.client.command.CommandManager;
+import best.spectrum.client.config.ConfigManager;
 
 public final class SpectrumInitializer {
     private SpectrumInitializer() {
     }
 
     public static void init() {
-        ModuleManager.init();
+        ConfigManager.init();
+        CommandManager.init();
     }
 }

@@ -45,11 +45,17 @@ public final class ModuleManager {
     public static synchronized void init(Map<String, Boolean> savedEnabledStates) {
         if (instance == null) {
             Map<String, Boolean> savedStates = Map.copyOf(savedEnabledStates);
-            ModuleManager manager = new ModuleManager(new CombatRegistry(), new MovementRegistry(), new PlayerRegistry(),
-                    new RenderRegistry(), new ExploitRegistry(), new MiscRegistry(), new ClientRegistry());
-            instance = manager;
-            manager.applyInitialEnabledStates(savedStates);
+            registerModules().applyInitialEnabledStates(savedStates);
         }
+    }
+
+    /** Registers modules so their settings and binds can be restored before lifecycle hooks run. */
+    public static synchronized ModuleManager registerModules() {
+        if (instance == null) {
+            instance = new ModuleManager(new CombatRegistry(), new MovementRegistry(), new PlayerRegistry(),
+                    new RenderRegistry(), new ExploitRegistry(), new MiscRegistry(), new ClientRegistry());
+        }
+        return instance;
     }
 
     public static ModuleManager getInstance() {

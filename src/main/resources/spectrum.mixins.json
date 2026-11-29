@@ -3,9 +3,13 @@
     "package": "best.spectrum.client.mixin",
     "compatibilityLevel": "JAVA_25",
     "client": [
+        "ChatScreenMixin",
+        "CommandSuggestionsMixin",
         "KeyboardHandlerMixin",
         "LocalPlayerMixin",
-        "MouseHandlerMixin"
+        "MinecraftMixin",
+        "MouseHandlerMixin",
+        "SuggestionBoxInvoker"
     ],
     "injectors": {
         "defaultRequire": 1

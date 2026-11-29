@@ -7,10 +7,13 @@
 
 package best.spectrum.client.mixin;
 
+import best.spectrum.client.config.ConfigManager;
 import best.spectrum.client.module.ModuleManager;
 import best.spectrum.client.module.input.ModuleInput;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.input.KeyEvent;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -21,11 +24,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(KeyboardHandler.class)
 abstract class KeyboardHandlerMixin {
+    private static final int SHORTCUT_MODIFIERS = InputConstants.MOD_SHIFT | InputConstants.MOD_CONTROL
+            | InputConstants.MOD_ALT | InputConstants.MOD_SUPER;
+
     @Shadow @Final private Minecraft minecraft;
 
-    @Inject(method = "keyPress", at = @At("HEAD"))
+    @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void spectrum$onKeyPress(long window, int action, KeyEvent event, CallbackInfo ci) {
         if (ModuleInput.isGameplayInput(minecraft, window)) {
+            if (action == InputConstants.PRESS && !event.repeat() && event.key() == InputConstants.KEY_PERIOD
+                    && (event.modifiers() & SHORTCUT_MODIFIERS) == 0) {
+                minecraft.gui.setScreen(new ChatScreen(String.valueOf(ConfigManager.getInstance().prefix()), false));
+                ci.cancel();
+                return;
+            }
             ModuleInput.onKeyboard(ModuleManager.getInstance(), action, event);
         }
     }
