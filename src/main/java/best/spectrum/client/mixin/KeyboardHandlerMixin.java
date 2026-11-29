@@ -8,6 +8,8 @@
 package best.spectrum.client.mixin;
 
 import best.spectrum.client.config.ConfigManager;
+import best.spectrum.client.event.EventManager;
+import best.spectrum.client.event.KeyboardInputEvent;
 import best.spectrum.client.module.ModuleManager;
 import best.spectrum.client.module.input.ModuleInput;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -36,9 +38,10 @@ abstract class KeyboardHandlerMixin {
                     && (event.modifiers() & SHORTCUT_MODIFIERS) == 0) {
                 minecraft.gui.setScreen(new ChatScreen(String.valueOf(ConfigManager.getInstance().prefix()), false));
                 ci.cancel();
-                return;
+            } else {
+                ModuleInput.onKeyboard(ModuleManager.getInstance(), action, event);
             }
-            ModuleInput.onKeyboard(ModuleManager.getInstance(), action, event);
         }
+        EventManager.getInstance().post(new KeyboardInputEvent(event, action));
     }
 }

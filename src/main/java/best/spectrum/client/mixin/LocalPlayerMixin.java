@@ -21,6 +21,9 @@ abstract class LocalPlayerMixin {
             target = "Lnet/minecraft/world/entity/player/Input;sprint()Z"
     ))
     private boolean spectrum$requestSprint(boolean sprintPressed) {
-        return sprintPressed || ModuleManager.getInstance().find(Sprint.class).orElseThrow().isEnabled();
+        if (!sprintPressed) {
+            ModuleManager.getInstance().find(Sprint.class).orElseThrow();
+        }
+        return true;
     }
 }

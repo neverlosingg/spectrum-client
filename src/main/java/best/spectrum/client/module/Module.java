@@ -7,6 +7,7 @@
 
 package best.spectrum.client.module;
 
+import best.spectrum.client.event.EventManager;
 import best.spectrum.client.module.input.Keybind;
 import best.spectrum.client.module.setting.Setting;
 import best.spectrum.client.module.setting.SettingGroup;
@@ -80,6 +81,10 @@ public abstract class Module {
         return enabled;
     }
 
+    public final boolean isEligibleForEvents() {
+        return enabled && !transitioning;
+    }
+
     public final boolean enabledByDefault() {
         return enabledByDefault;
     }
@@ -113,6 +118,7 @@ public abstract class Module {
     }
 
     final void register(ModuleCategory category) {
+        EventManager.getInstance().register(this);
         groups = List.copyOf(groups);
         this.category = category;
     }

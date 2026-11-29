@@ -7,6 +7,8 @@
 
 package best.spectrum.client.mixin;
 
+import best.spectrum.client.event.EventManager;
+import best.spectrum.client.event.MouseInputEvent;
 import best.spectrum.client.module.ModuleManager;
 import best.spectrum.client.module.input.ModuleInput;
 import net.minecraft.client.Minecraft;
@@ -28,5 +30,6 @@ abstract class MouseHandlerMixin {
         if (ModuleInput.isGameplayInput(minecraft, window)) {
             ModuleInput.onMouse(ModuleManager.getInstance(), action, event);
         }
+        EventManager.getInstance().post(new MouseInputEvent(event, action));
     }
 }
