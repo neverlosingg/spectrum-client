@@ -18,6 +18,7 @@ dependencies {
 }
 
 loom {
+    accessWidenerPath = file('src/main/resources/spectrum.accesswidener')
     runs {
         client {
             systemProperties.put('devauth.enabled', 'true')

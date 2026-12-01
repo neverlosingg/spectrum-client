@@ -18,6 +18,7 @@
     "mixins": [
         "spectrum.mixins.json"
     ],
+    "accessWidener": "spectrum.accesswidener",
     "depends": {
         "fabricloader": ">=${loader}",
         "minecraft": "${minecraft}",
