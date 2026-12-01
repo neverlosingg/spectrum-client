@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2026 Spectrum Development
+ *
  * Licensed under CC BY-NC-SA 4.0. See LICENSE for details.
  * SPDX-License-Identifier: CC-BY-NC-SA-4.0
  */
@@ -8,11 +9,13 @@ package best.spectrum.client.mixin;
 
 import best.spectrum.client.event.EntityDamageEvent;
 import best.spectrum.client.event.EventManager;
+import best.spectrum.client.event.IncomingVelocityEvent;
 import best.spectrum.client.event.TeleportEvent;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -29,6 +32,33 @@ import java.util.Set;
 
 @Mixin(ClientPacketListener.class)
 abstract class ClientPacketListenerMixin {
+    @WrapOperation(method = "handleSetEntityMotion", at = @At(
+            value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;lerpMotion(Lnet/minecraft/world/phys/Vec3;)V"
+    ))
+    private void spectrum$setVelocity(Entity entity, Vec3 velocity, Operation<Void> original) {
+        original.call(entity, spectrum$incomingVelocity(entity, velocity, false));
+    }
+
+    @WrapOperation(method = "handleAddEntityMotion", at = @At(
+            value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;lerpMotion(Lnet/minecraft/world/phys/Vec3;)V"
+    ))
+    private void spectrum$addVelocity(Entity entity, Vec3 velocity, Operation<Void> original) {
+        if (entity == Minecraft.getInstance().player) {
+            Vec3 current = entity.getDeltaMovement();
+            velocity = current.add(spectrum$incomingVelocity(entity, velocity.subtract(current), true));
+        }
+        original.call(entity, velocity);
+    }
+
+    private Vec3 spectrum$incomingVelocity(Entity entity, Vec3 velocity, boolean additive) {
+        if (entity != Minecraft.getInstance().player || !(entity instanceof LocalPlayer player)) {
+            return velocity;
+        }
+        IncomingVelocityEvent event = new IncomingVelocityEvent(player, velocity, additive);
+        EventManager.getInstance().post(event);
+        return event.velocity();
+    }
+
     @WrapOperation(method = "handleDamageEvent", at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/world/entity/Entity;handleDamageEvent(Lnet/minecraft/world/damagesource/DamageSource;)V"
