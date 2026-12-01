@@ -12,6 +12,7 @@ import best.spectrum.client.module.ModuleManager;
 import best.spectrum.client.module.input.Keybind;
 import best.spectrum.client.module.setting.Setting;
 import best.spectrum.client.module.setting.SettingGroup;
+import best.spectrum.client.util.ChatFormatter;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -55,7 +56,6 @@ public final class ConfigManager {
     private final Path clientFile;
     private final Path savedConfigs;
     private char prefix = DEFAULT_PREFIX;
-    private boolean activeBackupRequired;
 
     public static void init() {
         if (instance == null) {
@@ -90,12 +90,12 @@ public final class ConfigManager {
     }
 
     public void saveConfig(String name) throws IOException {
-        writeJson(savedConfigPath(name), encodeModules());
+        saveModules(savedConfigPath(name));
     }
 
     public LoadResult loadConfig(String name) throws IOException {
         JsonObject encoded = readJson(savedConfigPath(name));
-        List<String> skipped = applyModules(encoded);
+        List<String> skipped = applyModules(decodeModules(encoded));
         try {
             saveActive();
             return new LoadResult(skipped, null);
@@ -131,23 +131,33 @@ public final class ConfigManager {
             LOGGER.error("Could not create saved configs directory {}", savedConfigs, failure);
         }
 
-        StartupFile client = readStartup(clientFile);
-        prefix = readPrefix(client.encoded().get("prefix"));
-        if (!client.backupRequired()) {
-            JsonObject encoded = new JsonObject();
-            encoded.addProperty("prefix", String.valueOf(prefix));
+        restoreClient();
+
+        JsonFile active = readForUpdate(activeFile);
+        ModuleProfile profile = decodeModules(active.encoded());
+        applyModules(profile);
+        if (active.needsRepair(profile.malformed())) {
             try {
-                writeJson(clientFile, encoded);
+                writeModules(active, profile.malformed());
+            } catch (IOException failure) {
+                LOGGER.error("Could not write module config to {}", activeFile, failure);
+            }
+        }
+    }
+
+    private void restoreClient() {
+        JsonFile client = readForUpdate(clientFile);
+        JsonElement encodedPrefix = client.encoded().get("prefix");
+        Character savedPrefix = readPrefix(encodedPrefix);
+        prefix = savedPrefix == null ? DEFAULT_PREFIX : savedPrefix;
+        boolean malformed = encodedPrefix != null && savedPrefix == null;
+        if (client.needsRepair(malformed)) {
+            client.encoded().addProperty("prefix", String.valueOf(prefix));
+            try {
+                client.write(malformed);
             } catch (IOException failure) {
                 LOGGER.error("Could not write client settings to {}", clientFile, failure);
             }
-        }
-
-        StartupFile active = readStartup(activeFile);
-        activeBackupRequired = active.backupRequired();
-        applyModules(active.encoded());
-        if (!activeBackupRequired) {
-            saveActiveAndLog();
         }
     }
 
@@ -158,32 +168,47 @@ public final class ConfigManager {
         return savedConfigs.resolve(name + JSON_EXTENSION);
     }
 
-    private List<String> applyModules(JsonObject encoded) {
+    private ModuleProfile decodeModules(JsonObject encoded) {
         List<ModuleState> states = new ArrayList<>();
+        boolean malformed = false;
         for (Module module : modules.modules()) {
-            JsonObject entry = objectOrEmpty(encoded.get(module.id()));
-            JsonObject settings = objectOrEmpty(entry.get("settings"));
+            JsonElement encodedEntry = encoded.get(module.id());
+            malformed |= encodedEntry != null && !encodedEntry.isJsonObject();
+            JsonObject entry = objectOrEmpty(encodedEntry);
+            JsonElement encodedSettings = entry.get("settings");
+            malformed |= encodedSettings != null && !encodedSettings.isJsonObject();
+            JsonObject settings = objectOrEmpty(encodedSettings);
             List<Runnable> updates = new ArrayList<>();
             for (SettingGroup group : module.groups()) {
                 for (Setting<?> setting : group.settings()) {
-                    updates.add(SettingsJsonCodec.decode(setting, settings.get(setting.id())));
+                    var decoded = SettingsJsonCodec.decode(setting, settings.get(setting.id()));
+                    malformed |= decoded.malformed();
+                    updates.add(decoded.value());
                 }
             }
-            Keybind bind = SettingsJsonCodec.decodeKeybind(entry.get("keybind"), Keybind.UNBOUND);
+            var bind = SettingsJsonCodec.decodeKeybind(entry.get("keybind"), Keybind.UNBOUND);
+            malformed |= bind.malformed();
             boolean enabled = module.enabledByDefault();
-            if (entry.get("enabled") instanceof JsonPrimitive value && value.isBoolean()) {
+            JsonElement encodedEnabled = entry.get("enabled");
+            if (encodedEnabled instanceof JsonPrimitive value && value.isBoolean()) {
                 enabled = value.getAsBoolean();
+            } else if (encodedEnabled != null) {
+                malformed = true;
             }
-            states.add(new ModuleState(module, enabled, bind, updates));
+            states.add(new ModuleState(module, enabled, bind.value(), updates));
         }
 
-        for (ModuleState state : states) {
+        return new ModuleProfile(states, malformed);
+    }
+
+    private List<String> applyModules(ModuleProfile profile) {
+        for (ModuleState state : profile.states()) {
             state.settings().forEach(Runnable::run);
             modules.setKeybind(state.module(), state.bind());
         }
 
         List<String> skipped = new ArrayList<>();
-        for (ModuleState state : states) {
+        for (ModuleState state : profile.states()) {
             try {
                 modules.setEnabled(state.module(), state.enabled());
             } catch (RuntimeException | Error failure) {
@@ -220,21 +245,42 @@ public final class ConfigManager {
         }
     }
 
-    private void saveActive() throws IOException {
-        if (activeBackupRequired) {
-            try {
-                backup(activeFile);
-            } catch (NoSuchFileException missing) {
-                if (!Files.notExists(activeFile, LinkOption.NOFOLLOW_LINKS)) {
-                    throw missing;
-                }
-            }
-            activeBackupRequired = false;
-        }
-        writeJson(activeFile, encodeModules());
+    public void saveActive() throws IOException {
+        saveModules(activeFile);
     }
 
-    private static char readPrefix(JsonElement encoded) {
+    public void saveActiveAfterChange() {
+        try {
+            saveActive();
+        } catch (IOException failure) {
+            LOGGER.warn("Could not write module config to {}", activeFile, failure);
+            ChatFormatter.warning("Could not save the active config. Retrying on the next save or on exit.");
+        }
+    }
+
+    private void saveModules(Path path) throws IOException {
+        JsonFile file = readForUpdate(path);
+        writeModules(file, decodeModules(file.encoded()).malformed());
+    }
+
+    private void writeModules(JsonFile file, boolean malformed) throws IOException {
+        mergeChanges(file.encoded(), encodeModules());
+        file.write(malformed);
+    }
+
+    private static void mergeChanges(JsonObject original, JsonObject changes) {
+        for (var entry : changes.entrySet()) {
+            String key = entry.getKey();
+            JsonElement value = entry.getValue();
+            if (value instanceof JsonObject updated && original.get(key) instanceof JsonObject existing) {
+                mergeChanges(existing, updated);
+            } else {
+                original.add(key, value);
+            }
+        }
+    }
+
+    private static Character readPrefix(JsonElement encoded) {
         if (encoded instanceof JsonPrimitive value && value.isString()) {
             String text = value.getAsString();
             if (text.length() == 1) {
@@ -244,35 +290,31 @@ public final class ConfigManager {
                 }
             }
         }
-        return DEFAULT_PREFIX;
+        return null;
     }
 
     private static JsonObject objectOrEmpty(JsonElement encoded) {
         return encoded instanceof JsonObject object ? object : new JsonObject();
     }
 
-    private static StartupFile readStartup(Path file) {
+    private static JsonFile readForUpdate(Path file) {
         try {
-            return new StartupFile(readJson(file), false);
+            return new JsonFile(file, readJson(file), FileStatus.PRESENT);
         } catch (IOException unreadable) {
             if (unreadable instanceof NoSuchFileException && Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) {
-                return new StartupFile(new JsonObject(), false);
+                return new JsonFile(file, new JsonObject(), FileStatus.MISSING);
             }
             LOGGER.error("Could not read config from {}", file, unreadable);
-            try {
-                Path backup = backup(file);
-                LOGGER.warn("Backed up unreadable config to {}", backup);
-                return new StartupFile(new JsonObject(), false);
-            } catch (IOException failure) {
-                LOGGER.error("Could not back up unreadable config {}. Preserving the original", file, failure);
-                return new StartupFile(new JsonObject(), true);
-            }
+            return new JsonFile(file, new JsonObject(), FileStatus.UNREADABLE);
         }
     }
 
     private static Path backup(Path file) throws IOException {
         requireRegularFile(file);
-        Path backup = Files.createTempFile(file.getParent(), file.getFileName() + ".", ".bak");
+        String name = file.getFileName().toString();
+        // Leave space for the random digits and suffix when backing up a long profile name.
+        String prefix = name.substring(0, Math.min(name.length(), 230)) + ".";
+        Path backup = Files.createTempFile(file.getParent(), prefix, ".bak");
         try {
             return Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException failure) {
@@ -318,7 +360,30 @@ public final class ConfigManager {
     public record LoadResult(List<String> skippedTransitions, IOException activeWriteFailure) {
     }
 
-    private record StartupFile(JsonObject encoded, boolean backupRequired) {
+    private enum FileStatus {
+        PRESENT,
+        MISSING,
+        UNREADABLE
+    }
+
+    private record JsonFile(Path path, JsonObject encoded, FileStatus status) {
+        private boolean needsRepair(boolean malformed) {
+            return status != FileStatus.PRESENT || malformed;
+        }
+
+        private void write(boolean malformed) throws IOException {
+            if (status == FileStatus.UNREADABLE || malformed) {
+                try {
+                    LOGGER.warn("Backed up config with invalid data to {}", backup(path));
+                } catch (IOException failure) {
+                    throw new IOException("Could not back up config " + path + ". Preserving the original", failure);
+                }
+            }
+            writeJson(path, encoded);
+        }
+    }
+
+    private record ModuleProfile(List<ModuleState> states, boolean malformed) {
     }
 
     private record ModuleState(Module module, boolean enabled, Keybind bind, List<Runnable> settings) {

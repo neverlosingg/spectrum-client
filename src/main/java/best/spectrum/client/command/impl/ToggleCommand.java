@@ -9,6 +9,7 @@ package best.spectrum.client.command.impl;
 
 import best.spectrum.client.SpectrumClient;
 import best.spectrum.client.command.ClientCommand;
+import best.spectrum.client.config.ConfigManager;
 import best.spectrum.client.module.Module;
 import best.spectrum.client.module.ModuleManager;
 import best.spectrum.client.util.ChatFormatter;
@@ -55,7 +56,7 @@ public final class ToggleCommand implements ClientCommand {
                         ChatFormatter.error("Could not toggle " + module.name() + ".");
                         return 0;
                     }
-                    ChatFormatter.success((module.isEnabled() ? "Enabled " : "Disabled ") + module.name() + ".");
+                    ConfigManager.getInstance().saveActiveAfterChange();
                     return 1;
                 }));
     }

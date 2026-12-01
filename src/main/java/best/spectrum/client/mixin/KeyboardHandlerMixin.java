@@ -12,6 +12,7 @@ import best.spectrum.client.event.EventManager;
 import best.spectrum.client.event.KeyboardInputEvent;
 import best.spectrum.client.module.ModuleManager;
 import best.spectrum.client.module.input.ModuleInput;
+import best.spectrum.client.module.input.BindCapture;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
@@ -33,6 +34,10 @@ abstract class KeyboardHandlerMixin {
 
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void spectrum$onKeyPress(long window, int action, KeyEvent event, CallbackInfo ci) {
+        if (window == minecraft.getWindow().handle() && BindCapture.keyboard(action, event)) {
+            ci.cancel();
+            return;
+        }
         if (ModuleInput.isGameplayInput(minecraft, window)) {
             if (action == InputConstants.PRESS && !event.repeat() && event.key() == InputConstants.KEY_PERIOD
                     && (event.modifiers() & SHORTCUT_MODIFIERS) == 0) {

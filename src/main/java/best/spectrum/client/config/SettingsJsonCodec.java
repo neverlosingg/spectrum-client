@@ -61,7 +61,7 @@ final class SettingsJsonCodec {
         };
     }
 
-    static Runnable decode(Setting<?> setting, JsonElement encoded) {
+    static Decoded<Runnable> decode(Setting<?> setting, JsonElement encoded) {
         return switch (setting) {
             case BooleanSetting value -> prepare(value, encoded, SettingsJsonCodec::readBoolean);
             case TextSetting value -> prepare(value, encoded, SettingsJsonCodec::readString);
@@ -90,11 +90,14 @@ final class SettingsJsonCodec {
         return encoded;
     }
 
-    static Keybind decodeKeybind(JsonElement encoded, Keybind fallback) {
+    static Decoded<Keybind> decodeKeybind(JsonElement encoded, Keybind fallback) {
+        if (encoded == null) {
+            return new Decoded<>(fallback, false);
+        }
         try {
-            return readKeybind(encoded);
+            return new Decoded<>(readKeybind(encoded), false);
         } catch (IllegalArgumentException invalid) {
-            return fallback;
+            return new Decoded<>(fallback, true);
         }
     }
 
@@ -128,22 +131,26 @@ final class SettingsJsonCodec {
         throw new IllegalArgumentException("Unknown modifier: " + name);
     }
 
-    private static <T> Runnable prepare(Setting<T> setting, JsonElement encoded, Function<JsonElement, T> reader) {
+    private static <T> Decoded<Runnable> prepare(Setting<T> setting, JsonElement encoded,
+                                               Function<JsonElement, T> reader) {
+        if (encoded == null) {
+            return new Decoded<>(setting::reset, false);
+        }
         try {
             T value = reader.apply(encoded);
             if (setting.isValid(value)) {
-                return () -> {
+                return new Decoded<>(() -> {
                     try {
                         setting.set(value);
                     } catch (IllegalArgumentException invalid) {
                         setting.reset();
                     }
-                };
+                }, false);
             }
         } catch (IllegalArgumentException | ArithmeticException invalid) {
             // Use the declared default for malformed and out-of-range values.
         }
-        return setting::reset;
+        return new Decoded<>(setting::reset, true);
     }
 
     private static JsonArray encodeNames(Stream<String> names) {
@@ -173,11 +180,12 @@ final class SettingsJsonCodec {
         throw new IllegalArgumentException("Unknown enum constant: " + name);
     }
 
-    private static <E extends Enum<E>> Runnable decodeEnumValue(EnumSetting<E> setting, JsonElement encoded) {
+    private static <E extends Enum<E>> Decoded<Runnable> decodeEnumValue(EnumSetting<E> setting, JsonElement encoded) {
         return prepare(setting, encoded, json -> readEnum(json, setting.choices()));
     }
 
-    private static <E extends Enum<E>> Runnable decodeEnumValues(EnumMultiSelectSetting<E> setting, JsonElement encoded) {
+    private static <E extends Enum<E>> Decoded<Runnable> decodeEnumValues(EnumMultiSelectSetting<E> setting,
+                                                                        JsonElement encoded) {
         return prepare(setting, encoded, json -> readSet(json, entry -> readEnum(entry, setting.choices())));
     }
 
@@ -189,11 +197,12 @@ final class SettingsJsonCodec {
         return encodeNames(setting.get().stream().map(value -> setting.registry().getKey(value).toString()).sorted());
     }
 
-    private static <T> Runnable decodeRegistryValue(RegistrySetting<T> setting, JsonElement encoded) {
+    private static <T> Decoded<Runnable> decodeRegistryValue(RegistrySetting<T> setting, JsonElement encoded) {
         return prepare(setting, encoded, json -> readRegistryValue(json, setting.registry()));
     }
 
-    private static <T> Runnable decodeRegistryValues(RegistryMultiSelectSetting<T> setting, JsonElement encoded) {
+    private static <T> Decoded<Runnable> decodeRegistryValues(RegistryMultiSelectSetting<T> setting,
+                                                            JsonElement encoded) {
         return prepare(setting, encoded, json -> readSet(json, entry -> readRegistryValue(entry, setting.registry())));
     }
 
@@ -244,6 +253,9 @@ final class SettingsJsonCodec {
             return value;
         }
         throw new IllegalArgumentException("Expected a number");
+    }
+
+    record Decoded<T>(T value, boolean malformed) {
     }
 
     private record Modifier(String name, int mask) {

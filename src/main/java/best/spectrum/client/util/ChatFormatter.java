@@ -31,7 +31,20 @@ public final class ChatFormatter {
         send(message, ChatFormatting.RED);
     }
 
+    public static void moduleToggle(String name, boolean enabled) {
+        send(Component.empty()
+                .append(Component.literal("Toggled ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(name).withStyle(ChatFormatting.WHITE))
+                .append(Component.literal(" ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(enabled ? "ON" : "OFF")
+                        .withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED)));
+    }
+
     private static void send(String message, ChatFormatting color) {
+        send(Component.literal(message).withStyle(color));
+    }
+
+    private static void send(Component message) {
         Minecraft client = Minecraft.getInstance();
         if (client == null) {
             return;
@@ -42,7 +55,7 @@ public final class ChatFormatter {
                         .append(Component.literal("[").withStyle(ChatFormatting.DARK_GRAY))
                         .append(Component.literal("Spectrum").withStyle(ChatFormatting.AQUA))
                         .append(Component.literal("] ").withStyle(ChatFormatting.DARK_GRAY))
-                        .append(Component.literal(message).withStyle(color)));
+                        .append(message));
             }
         });
     }

@@ -6,6 +6,7 @@
 
 package best.spectrum.client.mixin;
 
+import best.spectrum.client.event.EntityDamageEvent;
 import best.spectrum.client.event.EventManager;
 import best.spectrum.client.event.TeleportEvent;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -14,6 +15,7 @@ import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.entity.Relative;
@@ -27,6 +29,15 @@ import java.util.Set;
 
 @Mixin(ClientPacketListener.class)
 abstract class ClientPacketListenerMixin {
+    @WrapOperation(method = "handleDamageEvent", at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/Entity;handleDamageEvent(Lnet/minecraft/world/damagesource/DamageSource;)V"
+    ))
+    private void spectrum$entityDamage(Entity target, DamageSource source, Operation<Void> original) {
+        original.call(target, source);
+        EventManager.getInstance().post(new EntityDamageEvent(target, source));
+    }
+
     @WrapOperation(method = "handleMovePlayer", at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;setValuesFromPositionPacket("

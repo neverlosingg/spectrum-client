@@ -7,23 +7,110 @@
 
 package best.spectrum.client.mixin;
 
+import best.spectrum.client.event.EventManager;
+import best.spectrum.client.event.SendMovementPacketsEvent;
 import best.spectrum.client.module.ModuleManager;
 import best.spectrum.client.module.impl.movement.modules.Sprint;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.world.phys.Vec3;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LocalPlayer.class)
 abstract class LocalPlayerMixin {
+    @Shadow @Final protected Minecraft minecraft;
+    @Shadow private double xLast;
+    @Shadow private double yLast;
+    @Shadow private double zLast;
+    @Shadow private float yRotLast;
+    @Shadow private float xRotLast;
+    @Shadow private int positionReminder;
+    @Shadow private boolean lastOnGround;
+    @Shadow private boolean lastHorizontalCollision;
+    @Shadow private boolean autoJumpEnabled;
+
+    @Unique private Vec3 spectrum$lastReplacementPosition;
+
+    @Inject(method = "sendPosition", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/player/LocalPlayer;sendIsSprintingIfNeeded()V", shift = At.Shift.AFTER),
+            cancellable = true)
+    private void spectrum$sendMovement(CallbackInfo callback) {
+        LocalPlayer player = (LocalPlayer) (Object) this;
+        SendMovementPacketsEvent.Pre event = new SendMovementPacketsEvent.Pre(player);
+        EventManager.getInstance().post(event);
+        if (event.isCancelled()) {
+            ServerboundMovePlayerPacket.PosRot replacement = event.replacement();
+            if (replacement != null) {
+                player.connection.send(replacement);
+                spectrum$lastReplacementPosition = new Vec3(replacement.getX(player.getX()),
+                        replacement.getY(player.getY()), replacement.getZ(player.getZ()));
+            }
+        } else if (spectrum$lastReplacementPosition != null) {
+            // Relative to the replacement, the whole pose may have changed even if the player stood still.
+            if (player.position().distanceToSqr(spectrum$lastReplacementPosition) > 81D) {
+                for (int i = 0; i < 2; i++) {
+                    player.connection.getConnection().send(new ServerboundMovePlayerPacket.Rot(player.getYRot(), player.getXRot(),
+                            player.onGround(), player.horizontalCollision), null, false);
+                }
+            }
+            player.connection.send(new ServerboundMovePlayerPacket.PosRot(player.position(), player.getYRot(),
+                    player.getXRot(), player.onGround(), player.horizontalCollision));
+            xLast = player.getX();
+            yLast = player.getY();
+            zLast = player.getZ();
+            yRotLast = player.getYRot();
+            xRotLast = player.getXRot();
+            positionReminder = 0;
+            lastOnGround = player.onGround();
+            lastHorizontalCollision = player.horizontalCollision;
+            spectrum$lastReplacementPosition = null;
+        } else {
+            return;
+        }
+
+        autoJumpEnabled = minecraft.options.autoJump().get();
+        EventManager.getInstance().post(new SendMovementPacketsEvent.Post(player));
+        callback.cancel();
+    }
+
+    @Inject(method = "sendPosition", at = @At("TAIL"))
+    private void spectrum$movementSent(CallbackInfo callback) {
+        EventManager.getInstance().post(new SendMovementPacketsEvent.Post((LocalPlayer) (Object) this));
+    }
+
+    @WrapOperation(method = "sendChanges", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V",
+            ordinal = 1))
+    private void spectrum$vehicleMovement(ClientPacketListener connection, Packet<?> packet, Operation<Void> original) {
+        LocalPlayer player = (LocalPlayer) (Object) this;
+        SendMovementPacketsEvent.Pre event = new SendMovementPacketsEvent.Pre(player);
+        EventManager.getInstance().post(event);
+        if (!event.isCancelled()) {
+            original.call(connection, packet);
+        } else if (event.replacement() != null) {
+            original.call(connection, event.replacement());
+        }
+        EventManager.getInstance().post(new SendMovementPacketsEvent.Post(player));
+    }
+
     @ModifyExpressionValue(method = "aiStep", at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/world/entity/player/Input;sprint()Z"
     ))
     private boolean spectrum$requestSprint(boolean sprintPressed) {
-        if (!sprintPressed) {
-            ModuleManager.getInstance().find(Sprint.class).orElseThrow();
-        }
-        return true;
+        return sprintPressed || ModuleManager.getInstance().find(Sprint.class).orElseThrow()
+                .requestsSprint((LocalPlayer) (Object) this);
     }
 }

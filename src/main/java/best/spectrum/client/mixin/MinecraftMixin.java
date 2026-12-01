@@ -7,13 +7,17 @@
 package best.spectrum.client.mixin;
 
 import best.spectrum.client.config.ConfigManager;
+import best.spectrum.client.module.input.BindCapture;
 import best.spectrum.client.event.EventManager;
+import best.spectrum.client.event.ClientTickEndEvent;
 import best.spectrum.client.event.TickEvent;
 import best.spectrum.client.event.WorldChangeEvent;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.protocol.Packet;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -29,7 +33,23 @@ public abstract class MinecraftMixin {
 
     @Inject(method = "tick", at = @At("RETURN"))
     private void spectrum$postTick(CallbackInfo callback) {
+        BindCapture.tick((Minecraft) (Object) this);
         EventManager.getInstance().post(new TickEvent.Post((Minecraft) (Object) this));
+    }
+
+    @WrapOperation(method = "tick", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"))
+    private void spectrum$clientTickEnd(ClientPacketListener connection, Packet<?> packet, Operation<Void> original) {
+        Minecraft minecraft = (Minecraft) (Object) this;
+        if (minecraft.player == null) {
+            original.call(connection, packet);
+            return;
+        }
+        ClientTickEndEvent event = new ClientTickEndEvent(minecraft.player);
+        EventManager.getInstance().post(event);
+        if (!event.isCancelled()) {
+            original.call(connection, packet);
+        }
     }
 
     @WrapOperation(

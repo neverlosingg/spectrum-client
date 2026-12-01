@@ -12,6 +12,7 @@ import net.minecraft.core.Registry;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public final class RegistryMultiSelectSetting<T> extends Setting<Set<T>> {
     private final Registry<T> registry;
@@ -19,9 +20,11 @@ public final class RegistryMultiSelectSetting<T> extends Setting<Set<T>> {
 
     private RegistryMultiSelectSetting(Builder<T> builder) {
         Registry<T> registry = builder.registry;
-        super(builder, values -> copyChoices(values, choice -> registry.getResourceKey(choice).isPresent()));
+        Predicate<? super T> filter = builder.filter;
+        super(builder, values -> copyChoices(values, choice -> registry.getResourceKey(choice).isPresent()
+                && filter.test(choice)));
         this.registry = registry;
-        choices = registry.stream().toList();
+        choices = registry.stream().filter(filter).toList();
     }
 
     public static <T> Builder<T> builder(String key, Registry<T> registry) {
@@ -38,6 +41,7 @@ public final class RegistryMultiSelectSetting<T> extends Setting<Set<T>> {
 
     public static final class Builder<T> extends Setting.Builder<Set<T>, Builder<T>> {
         private final Registry<T> registry;
+        private Predicate<? super T> filter = choice -> true;
 
         private Builder(String key, Registry<T> registry) {
             super(key, Set.of());
@@ -46,6 +50,11 @@ public final class RegistryMultiSelectSetting<T> extends Setting<Set<T>> {
 
         @Override
         Builder<T> self() {
+            return this;
+        }
+
+        public Builder<T> filterChoices(Predicate<? super T> filter) {
+            this.filter = Objects.requireNonNull(filter, "filter");
             return this;
         }
 

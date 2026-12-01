@@ -5,13 +5,19 @@
     "name": "Spectrum Client",
     "icon": "assets/spectrum/spectrum.png",
     "description": "Cool utility mod.",
-    "authors": ["Spectrum Development", "Cypphi"],
+    "authors": [
+        "Cypphi"
+    ],
     "license": "Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International",
     "environment": "client",
     "entrypoints": {
-        "client": ["best.spectrum.client.SpectrumClient"]
+        "client": [
+            "best.spectrum.client.SpectrumClient"
+        ]
     },
-    "mixins": ["spectrum.mixins.json"],
+    "mixins": [
+        "spectrum.mixins.json"
+    ],
     "depends": {
         "fabricloader": ">=${loader}",
         "minecraft": "${minecraft}",

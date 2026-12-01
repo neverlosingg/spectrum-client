@@ -8,6 +8,8 @@
 package best.spectrum.client.command;
 
 import best.spectrum.client.command.impl.ConfigCommand;
+import best.spectrum.client.command.impl.BindCommand;
+import best.spectrum.client.command.impl.SettingsCommand;
 import best.spectrum.client.command.impl.ToggleCommand;
 import best.spectrum.client.config.ConfigManager;
 import best.spectrum.client.mixin.SuggestionBoxInvoker;
@@ -30,7 +32,12 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 public final class CommandManager {
-    private static final List<ClientCommand> COMMANDS = List.of(new ToggleCommand(), new ConfigCommand());
+    private static final List<ClientCommand> COMMANDS = List.of(
+            new ToggleCommand(),
+            new ConfigCommand(),
+            new SettingsCommand(),
+            new BindCommand()
+    );
     private static final CommandDispatcher<SuggestionContext> DISPATCHER = new CommandDispatcher<>();
     private static SuggestionBox suggestionBox;
 
