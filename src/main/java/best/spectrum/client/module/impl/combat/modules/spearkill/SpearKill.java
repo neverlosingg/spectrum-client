@@ -57,7 +57,7 @@ public final class SpearKill extends Module {
     private final SpearKillVanilla vanilla;
 
     public SpearKill() {
-        super("SpearKill", "Charge the target nearest your crosshair while holding a spear");
+        super("SpearKill", "Automatically charges at players with a spear");
 
         SpearKillVanilla.Options options = new SpearKillVanilla.Options(
                 this::isEnabled, players, hostiles, range, fov, speed, returnToStart);
