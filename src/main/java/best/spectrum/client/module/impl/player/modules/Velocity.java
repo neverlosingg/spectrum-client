@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: CC-BY-NC-SA-4.0
  */
 
-package best.spectrum.client.module.impl.player.modules.velocity;
+package best.spectrum.client.module.impl.player.modules;
 
 import best.spectrum.client.event.IncomingVelocityEvent;
 import best.spectrum.client.event.Subscribe;
@@ -17,6 +17,10 @@ import best.spectrum.client.module.setting.SettingGroup;
 import net.minecraft.world.phys.Vec3;
 
 public final class Velocity extends Module {
+
+    private enum Mode {
+        VANILLA
+    }
 
     private final EnumSetting<Mode> mode = EnumSetting.builder("mode", Mode.class)
             .description("Server mode for Velocity")
