@@ -8,6 +8,7 @@
 package best.spectrum.client.util.render;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.api.GpuFormat;
@@ -23,6 +24,10 @@ import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.joml.Matrix3x2f;
+import org.joml.Vector2d;
+import org.joml.Vector2fc;
+
+import java.util.List;
 
 public final class Renderer2d {
     public static final int TOP_LEFT = 1;
@@ -48,6 +53,17 @@ public final class Renderer2d {
             .withColorTargetState(GuiRenderPipelineVariant.DEFAULT.colorTargetState())
             .withVertexBinding(0, VERTEX_FORMAT)
             .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .withCull(false)
+            .build());
+    private static final GuiPipeline TRIANGLES = GuiPipeline.of(() -> RenderPipeline.builder()
+            .withLocation(Identifier.fromNamespaceAndPath("spectrum", "pipeline/gui_triangles"))
+            .withVertexShader("core/gui")
+            .withFragmentShader("core/gui")
+            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+            .withColorTargetState(GuiRenderPipelineVariant.DEFAULT.colorTargetState())
+            .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .withCull(false)
             .build());
 
@@ -84,6 +100,104 @@ public final class Renderer2d {
         ellipse(centerX, centerY, radius, radius, color);
     }
 
+    public void triangle(float x1, float y1, float x2, float y2, float x3, float y3, int color) {
+        submitTriangles(new float[] {x1, y1, x2, y2, x3, y3}, color);
+    }
+
+    public void convexPolygon(List<? extends Vector2fc> points, int color) {
+        int size = points.size();
+        if (size < 3 || (color >>> 24) == 0) {
+            return;
+        }
+
+        float[] vertices = new float[(size - 2) * 6];
+        var iterator = points.iterator();
+        Vector2fc first = iterator.next();
+        Vector2fc previous = iterator.next();
+        for (int i = 0; iterator.hasNext(); i += 6) {
+            Vector2fc next = iterator.next();
+            vertices[i] = first.x();
+            vertices[i + 1] = first.y();
+            vertices[i + 2] = previous.x();
+            vertices[i + 3] = previous.y();
+            vertices[i + 4] = next.x();
+            vertices[i + 5] = next.y();
+            previous = next;
+        }
+        submitTriangles(vertices, color);
+    }
+
+    public void ring(float centerX, float centerY, float innerRadius, float outerRadius, int color) {
+        if (innerRadius < 0 || !(outerRadius > innerRadius) || !Float.isFinite(outerRadius)
+                || (color >>> 24) == 0) {
+            return;
+        }
+        if (innerRadius == 0) {
+            circle(centerX, centerY, outerRadius, color);
+            return;
+        }
+
+        int steps = ShapeGeometry.arcSteps(ShapeGeometry.TAU);
+        float[] vertices = new float[steps * 12];
+        Vector2d first = ShapeGeometry.ellipsePoint(0);
+        Vector2d previous = first;
+        for (int step = 1; step <= steps; step++) {
+            Vector2d next = step == steps ? first : ShapeGeometry.ellipsePoint(ShapeGeometry.TAU * step / steps);
+            int i = (step - 1) * 12;
+            arcVertex(vertices, i, centerX, centerY, innerRadius, previous);
+            arcVertex(vertices, i + 2, centerX, centerY, outerRadius, previous);
+            arcVertex(vertices, i + 4, centerX, centerY, outerRadius, next);
+            arcVertex(vertices, i + 6, centerX, centerY, innerRadius, previous);
+            arcVertex(vertices, i + 8, centerX, centerY, outerRadius, next);
+            arcVertex(vertices, i + 10, centerX, centerY, innerRadius, next);
+            previous = next;
+        }
+        submitTriangles(vertices, color);
+    }
+
+    public void sector(float centerX, float centerY, float radius, double startAngle, double sweepAngle, int color) {
+        if (!(radius > 0) || !Float.isFinite(radius) || !Double.isFinite(startAngle) || !Double.isFinite(sweepAngle)
+                || sweepAngle == 0 || (color >>> 24) == 0) {
+            return;
+        }
+        if (Math.abs(sweepAngle) >= ShapeGeometry.TAU) {
+            circle(centerX, centerY, radius, color);
+            return;
+        }
+
+        double start = startAngle % ShapeGeometry.TAU;
+        int steps = ShapeGeometry.arcSteps(sweepAngle);
+        float[] vertices = new float[steps * 6];
+        Vector2d previous = ShapeGeometry.ellipsePoint(start);
+        for (int step = 1; step <= steps; step++) {
+            Vector2d next = ShapeGeometry.ellipsePoint(start + sweepAngle * step / steps);
+            int i = (step - 1) * 6;
+            vertices[i] = centerX;
+            vertices[i + 1] = centerY;
+            arcVertex(vertices, i + 2, centerX, centerY, radius, previous);
+            arcVertex(vertices, i + 4, centerX, centerY, radius, next);
+            previous = next;
+        }
+        submitTriangles(vertices, color);
+    }
+
+    public void grid(float x, float y, float width, float height, int columns, int rows, float lineWidth, int color) {
+        if (!(width > 0) || !(height > 0) || !(lineWidth > 0) || columns < 1 || rows < 1
+                || !Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(lineWidth)
+                || !Float.isFinite(x + width) || !Float.isFinite(y + height) || (color >>> 24) == 0) {
+            return;
+        }
+
+        for (long column = 0; column <= columns; column++) {
+            float lineX = x + width * ((float) column / columns);
+            line(lineX, y, lineX, y + height, lineWidth, color);
+        }
+        for (long row = 0; row <= rows; row++) {
+            float lineY = y + height * ((float) row / rows);
+            line(x, lineY, x + width, lineY, lineWidth, color);
+        }
+    }
+
     public void line(float x1, float y1, float x2, float y2, float width, int color) {
         float dx = x2 - x1;
         float dy = y2 - y1;
@@ -92,6 +206,47 @@ public final class Renderer2d {
         float angle = (float) Math.atan2(dy, dx);
         submit(x1 + dx * 0.5f, y1 + dy * 0.5f, halfLength + radius, radius, angle,
                 radius, ALL_CORNERS, 0, false, color);
+    }
+
+    private static void arcVertex(float[] vertices, int index, float x, float y, float radius, Vector2d direction) {
+        vertices[index] = (float) (x + direction.x * radius);
+        vertices[index + 1] = (float) (y + direction.y * radius);
+    }
+
+    private void submitTriangles(float[] positions, int color) {
+        if ((color >>> 24) == 0) {
+            return;
+        }
+
+        Matrix3x2f pose = graphics.pose();
+        float determinant = pose.determinant();
+        if (determinant == 0 || !Float.isFinite(determinant)) {
+            return;
+        }
+
+        float minX = Float.POSITIVE_INFINITY;
+        float minY = Float.POSITIVE_INFINITY;
+        float maxX = Float.NEGATIVE_INFINITY;
+        float maxY = Float.NEGATIVE_INFINITY;
+        for (int i = 0; i < positions.length; i += 2) {
+            float x = pose.m00() * positions[i] + pose.m10() * positions[i + 1] + pose.m20();
+            float y = pose.m01() * positions[i] + pose.m11() * positions[i + 1] + pose.m21();
+            if (!Float.isFinite(x) || !Float.isFinite(y)) {
+                return;
+            }
+            positions[i] = x;
+            positions[i + 1] = y;
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+        }
+
+        ScreenRectangle scissor = graphics.scissorStack.peek();
+        ScreenRectangle bounds = clippedBounds(minX, minY, maxX, maxY, scissor);
+        if (bounds != null) {
+            graphics.guiRenderState.addGuiElement(new TriangleMesh(positions, color, scissor, bounds));
+        }
     }
 
     private void rectangle(float x, float y, float width, float height, float radius, int corners, float strokeWidth,
@@ -130,27 +285,51 @@ public final class Renderer2d {
             return;
         }
 
-        int left = Mth.floor(Math.max(0, pose.m20() - extentX));
-        int top = Mth.floor(Math.max(0, pose.m21() - extentY));
-        int right = Mth.ceil(Math.min(graphics.guiWidth(), pose.m20() + extentX));
-        int bottom = Mth.ceil(Math.min(graphics.guiHeight(), pose.m21() + extentY));
-        if (left >= right || top >= bottom) {
-            return;
-        }
-
         ScreenRectangle scissor = graphics.scissorStack.peek();
-        ScreenRectangle bounds = new ScreenRectangle(left, top, right - left, bottom - top);
-        if (scissor != null) {
-            bounds = bounds.intersection(scissor);
-            if (bounds == null) {
-                return;
-            }
+        ScreenRectangle bounds = clippedBounds(pose.m20() - extentX, pose.m21() - extentY,
+                pose.m20() + extentX, pose.m21() + extentY, scissor);
+        if (bounds == null) {
+            return;
         }
 
         float inradius = Math.min(halfWidth, halfHeight);
         graphics.guiRenderState.addGuiElement(new Shape(pose, meshX, meshY, halfWidth, halfHeight,
                 Math.clamp(radius, 0, inradius), corners & ALL_CORNERS, strokeWidth < inradius ? strokeWidth : 0,
                 ellipse, color, scissor, bounds));
+    }
+
+    private ScreenRectangle clippedBounds(float minX, float minY, float maxX, float maxY, ScreenRectangle scissor) {
+        int left = Mth.floor(Math.max(0, minX));
+        int top = Mth.floor(Math.max(0, minY));
+        int right = Mth.ceil(Math.min(graphics.guiWidth(), maxX));
+        int bottom = Mth.ceil(Math.min(graphics.guiHeight(), maxY));
+        if (left >= right || top >= bottom) {
+            return null;
+        }
+
+        ScreenRectangle bounds = new ScreenRectangle(left, top, right - left, bottom - top);
+        return scissor == null ? bounds : bounds.intersection(scissor);
+    }
+
+    private record TriangleMesh(float[] positions, int color, ScreenRectangle scissorArea,
+                                ScreenRectangle bounds) implements GuiElementRenderState {
+        @Override
+        public GuiPipeline pipeline() {
+            return TRIANGLES;
+        }
+
+        @Override
+        public TextureSetup textureSetup() {
+            return TextureSetup.noTexture();
+        }
+
+        @Override
+        public void buildVertices(VertexConsumer vertices) {
+            assert positions.length % 6 == 0;
+            for (int i = 0; i < positions.length; i += 2) {
+                vertices.addVertex(positions[i], positions[i + 1], 0).setColor(color);
+            }
+        }
     }
 
     private record Shape(Matrix3x2f pose, float meshX, float meshY, float halfWidth, float halfHeight,

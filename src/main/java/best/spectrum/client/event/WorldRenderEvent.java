@@ -10,5 +10,8 @@ package best.spectrum.client.event;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 
-public record WorldRenderEvent(SubmitNodeCollector collector, CameraRenderState cameraState) {
+public record WorldRenderEvent(
+        SubmitNodeCollector collector,
+        CameraRenderState cameraState,
+        boolean improvedTransparency) {
 }
