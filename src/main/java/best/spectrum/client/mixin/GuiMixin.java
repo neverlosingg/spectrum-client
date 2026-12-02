@@ -9,8 +9,15 @@ package best.spectrum.client.mixin;
 
 import best.spectrum.client.event.EventManager;
 import best.spectrum.client.event.HudRenderEvent;
+import best.spectrum.client.ui.clickgui.screen.ClickGuiController;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
@@ -26,7 +33,32 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Gui.class)
 abstract class GuiMixin {
     @Shadow @Final public Hud hud;
+    @Shadow @Final private Minecraft minecraft;
     @Shadow public abstract Screen screen();
+
+    @Inject(method = "extractRenderState", at = @At("HEAD"))
+    private void spectrum$updateClickGui(DeltaTracker deltaTracker, boolean renderLevel, boolean gameLoadFinished,
+                                         CallbackInfo callback) {
+        ClickGuiController.update(minecraft);
+    }
+
+    @WrapWithCondition(method = "extractRenderState", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;applyCursor(Lcom/mojang/blaze3d/platform/Window;)V"))
+    private boolean spectrum$applyBaseCursor(GuiGraphicsExtractor graphics, Window window) {
+        return !ClickGuiController.isActive();
+    }
+
+    @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/MouseHandler;getScaledXPos(Lcom/mojang/blaze3d/platform/Window;)D"))
+    private double spectrum$baseMouseX(MouseHandler mouse, Window window, Operation<Double> original) {
+        return ClickGuiController.baseMouseX(original.call(mouse, window), window);
+    }
+
+    @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/MouseHandler;getScaledYPos(Lcom/mojang/blaze3d/platform/Window;)D"))
+    private double spectrum$baseMouseY(MouseHandler mouse, Window window, Operation<Double> original) {
+        return ClickGuiController.baseMouseY(original.call(mouse, window), window);
+    }
 
     @Inject(method = "extractRenderState", at = @At(
             value = "INVOKE",

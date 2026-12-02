@@ -9,6 +9,7 @@ package best.spectrum.client.config;
 
 import best.spectrum.client.module.input.Keybind;
 import best.spectrum.client.module.setting.BooleanSetting;
+import best.spectrum.client.module.setting.ColorSetting;
 import best.spectrum.client.module.setting.DoubleSetting;
 import best.spectrum.client.module.setting.EnumMultiSelectSetting;
 import best.spectrum.client.module.setting.EnumSetting;
@@ -23,6 +24,7 @@ import best.spectrum.client.module.setting.RegistryMultiSelectSetting;
 import best.spectrum.client.module.setting.RegistrySetting;
 import best.spectrum.client.module.setting.Setting;
 import best.spectrum.client.module.setting.TextSetting;
+import best.spectrum.client.util.color.Rgba;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
@@ -52,6 +54,7 @@ final class SettingsJsonCodec {
         return switch (setting) {
             case BooleanSetting value -> new JsonPrimitive(value.get());
             case TextSetting value -> new JsonPrimitive(value.get());
+            case ColorSetting value -> new JsonPrimitive(value.get().toHex());
             case NumberSetting<?> value -> new JsonPrimitive(value.get());
             case EnumSetting<?> value -> new JsonPrimitive(value.get().name());
             case EnumMultiSelectSetting<?> value -> encodeNames(value.get().stream().map(Enum::name).sorted());
@@ -66,6 +69,7 @@ final class SettingsJsonCodec {
         return switch (setting) {
             case BooleanSetting value -> prepare(value, encoded, SettingsJsonCodec::readBoolean);
             case TextSetting value -> prepare(value, encoded, SettingsJsonCodec::readString);
+            case ColorSetting value -> prepare(value, encoded, json -> Rgba.parseHex(readString(json)));
             case IntSetting value -> prepare(value, encoded, json -> readNumber(json).getAsBigDecimal().intValueExact());
             case LongSetting value -> prepare(value, encoded, json -> readNumber(json).getAsBigDecimal().longValueExact());
             case FloatSetting value -> prepare(value, encoded, json -> readNumber(json).getAsFloat());

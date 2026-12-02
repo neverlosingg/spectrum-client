@@ -31,6 +31,10 @@ public final class BindCapture {
 
     private BindCapture() {}
 
+    public static boolean isActive() {
+        return target != null;
+    }
+
     public static void start(Module module) {
         target = module;
         awaitingEnter = true;

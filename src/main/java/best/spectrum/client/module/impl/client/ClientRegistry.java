@@ -13,5 +13,8 @@ import best.spectrum.client.module.ModuleRegistry;
 public final class ClientRegistry extends ModuleRegistry {
     public ClientRegistry() {
         super(ModuleCategory.CLIENT);
+
+        register(new ClickGUI());
+        register(new Test());
     }
 }

@@ -8,11 +8,12 @@
 package best.spectrum.client.mixin;
 
 import best.spectrum.client.config.ConfigManager;
-import best.spectrum.client.module.input.BindCapture;
-import best.spectrum.client.event.EventManager;
 import best.spectrum.client.event.ClientTickEndEvent;
+import best.spectrum.client.event.EventManager;
 import best.spectrum.client.event.TickEvent;
 import best.spectrum.client.event.WorldChangeEvent;
+import best.spectrum.client.module.input.BindCapture;
+import best.spectrum.client.ui.clickgui.screen.ClickGuiController;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Minecraft;
@@ -29,7 +30,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MinecraftMixin {
     @Inject(method = "tick", at = @At("HEAD"))
     private void spectrum$preTick(CallbackInfo callback) {
-        EventManager.getInstance().post(new TickEvent.Pre((Minecraft) (Object) this));
+        Minecraft minecraft = (Minecraft) (Object) this;
+        ClickGuiController.update(minecraft);
+        EventManager.getInstance().post(new TickEvent.Pre(minecraft));
     }
 
     @Inject(method = "tick", at = @At("RETURN"))
@@ -73,6 +76,7 @@ public abstract class MinecraftMixin {
 
     @Inject(method = "exitWorldAndClose", at = @At("HEAD"))
     private void spectrum$saveConfig(CallbackInfo callback) {
+        ClickGuiController.shutdown();
         ConfigManager.saveOnShutdown();
     }
 }

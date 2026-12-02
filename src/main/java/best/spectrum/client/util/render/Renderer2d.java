@@ -68,9 +68,15 @@ public final class Renderer2d {
             .build());
 
     private final GuiGraphicsExtractor graphics;
+    private final float guiUnitsPerPixel;
 
     public Renderer2d(GuiGraphicsExtractor graphics) {
+        this(graphics, 0);
+    }
+
+    Renderer2d(GuiGraphicsExtractor graphics, float guiUnitsPerPixel) {
         this.graphics = graphics;
+        this.guiUnitsPerPixel = guiUnitsPerPixel;
     }
 
     public void quad(float x, float y, float width, float height, int color) {
@@ -275,7 +281,7 @@ public final class Renderer2d {
         }
 
         // Map a framebuffer pixel back into shape coordinates so the coverage ramp fits inside the mesh.
-        float pixel = 1f / Minecraft.getInstance().getWindow().getGuiScale();
+        float pixel = guiUnitsPerPixel == 0 ? 1f / Minecraft.getInstance().getWindow().getGuiScale() : guiUnitsPerPixel;
         float meshX = halfWidth + pixel * (Math.abs(pose.m11()) + Math.abs(pose.m10())) / determinant;
         float meshY = halfHeight + pixel * (Math.abs(pose.m00()) + Math.abs(pose.m01())) / determinant;
         float extentX = Math.abs(pose.m00()) * meshX + Math.abs(pose.m10()) * meshY;

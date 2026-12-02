@@ -13,6 +13,7 @@ import best.spectrum.client.module.Module;
 import best.spectrum.client.module.ModuleManager;
 import best.spectrum.client.module.setting.*;
 import best.spectrum.client.util.ChatFormatter;
+import best.spectrum.client.util.color.Rgba;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -76,11 +77,12 @@ public final class SettingsCommand implements ClientCommand {
         try {
             apply(setting, value);
         } catch (IllegalArgumentException invalid) {
-            ChatFormatter.error("Invalid value for " + settingId + ": " + value + ".");
+            String format = setting instanceof ColorSetting ? " Expected #RRGGBBAA." : "";
+            ChatFormatter.error("Invalid value for " + settingId + ": " + value + "." + format);
             return 0;
         }
         ChatFormatter.success("Set " + module.name() + " " + setting.displayName() + " to " + value + ".");
-        ConfigManager.getInstance().saveActiveAfterChange();
+        ConfigManager.getInstance().saveAfterSettingChange(module);
         return 1;
     }
 
@@ -91,6 +93,7 @@ public final class SettingsCommand implements ClientCommand {
                 s.set(Boolean.parseBoolean(input));
             }
             case TextSetting s -> s.set(input);
+            case ColorSetting s -> s.set(Rgba.parseHex(input.trim()));
             case IntSetting s -> s.set(Integer.parseInt(input));
             case LongSetting s -> s.set(Long.parseLong(input));
             case FloatSetting s -> s.set(Float.parseFloat(input));
@@ -143,6 +146,7 @@ public final class SettingsCommand implements ClientCommand {
 
     private static Stream<String> choices(Setting<?> setting) {
         if (setting instanceof BooleanSetting) return Stream.of("true", "false");
+        if (setting instanceof ColorSetting s) return Stream.of(s.get().toHex());
         if (setting instanceof EnumSetting<?> s) return s.choices().stream().map(Enum::name);
         if (setting instanceof EnumMultiSelectSetting<?> s) return Stream.concat(Stream.of("[]"), s.choices().stream().map(Enum::name));
         if (setting instanceof RegistrySetting<?> s) return registryChoices(s);

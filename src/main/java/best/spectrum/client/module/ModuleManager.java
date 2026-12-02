@@ -126,6 +126,9 @@ public final class ModuleManager {
         List<Module> exact = new ArrayList<>();
         List<Module> bare = new ArrayList<>();
         for (Module module : modules) {
+            if (!module.isToggleable()) {
+                continue;
+            }
             Keybind bind = module.keybind();
             if (bind.equals(pressed)) {
                 exact.add(module);

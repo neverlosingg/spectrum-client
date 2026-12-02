@@ -1,0 +1,933 @@
+/*
+ * Copyright (c) 2026 Spectrum Development
+ *
+ * Licensed under CC BY-NC-SA 4.0. See LICENSE for details.
+ * SPDX-License-Identifier: CC-BY-NC-SA-4.0
+ */
+
+package best.spectrum.client.ui.clickgui;
+
+import best.spectrum.client.SpectrumClient;
+import best.spectrum.client.config.ClickGuiState;
+import best.spectrum.client.config.ConfigManager;
+import best.spectrum.client.module.Module;
+import best.spectrum.client.module.ModuleCategory;
+import best.spectrum.client.module.ModuleManager;
+import best.spectrum.client.ui.clickgui.CategoryPanel.ControlLayout;
+import best.spectrum.client.ui.clickgui.CategoryPanel.ModuleRow;
+import best.spectrum.client.ui.clickgui.CategoryPanel.RowLayout;
+import best.spectrum.client.ui.clickgui.screen.ClickGuiController;
+import best.spectrum.client.ui.component.SettingControl.ImeBounds;
+import best.spectrum.client.ui.component.SettingControl;
+import best.spectrum.client.util.ChatFormatter;
+import best.spectrum.client.util.animation.AnimationManager;
+import best.spectrum.client.util.render.GuiCanvas;
+import best.spectrum.client.util.render.GuiViewport;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.PreeditEvent;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+
+import static best.spectrum.client.ui.clickgui.CategoryPanel.GAP;
+import static best.spectrum.client.ui.clickgui.CategoryPanel.MARGIN;
+import static best.spectrum.client.ui.clickgui.CategoryPanel.WIDTH;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_DOWN;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_LEFT;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_RETURN;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_RSHIFT;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_SPACE;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_TAB;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_UP;
+import static com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
+import static com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_MIDDLE;
+import static com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
+
+public final class ClickGuiOverlay {
+    private static final float VERTICAL_WHEEL_STEP = 48;
+    private static final float HORIZONTAL_WHEEL_STEP = 60;
+    private static final Object CLEAR_SEARCH = new Object();
+
+    private final Minecraft minecraft;
+    private final ModuleManager modules;
+    private final ConfigManager config;
+    private final AnimationManager animations = new AnimationManager();
+    private final Map<ModuleCategory, CategoryPanel> panels = new EnumMap<>(ModuleCategory.class);
+    private final List<CategoryPanel> stack = new ArrayList<>();
+    private final Map<SettingControl, Module> controlOwners = new IdentityHashMap<>();
+    private final SearchBar search = new SearchBar();
+    private final SettingControl.Context context = new ControlContext();
+
+    private GuiViewport viewport;
+    private double scalePercent;
+    private float boardWidth;
+    private float boardHeight;
+    private float horizontalScroll;
+    private Rect horizontalTrack;
+    private Rect horizontalThumb;
+    private boolean searchOpen;
+    private String needle;
+    private String filteredQuery;
+    private boolean active;
+    private boolean composing;
+    private SettingControl focus;
+    private SettingControl capture;
+    private SettingControl dispatched;
+    private int pointerButton;
+    private int captureButton;
+    private int modifiers;
+    private Object keyboardFocus;
+    private boolean focusVisible;
+    private Object pressedTarget;
+    private PanelDrag panelDrag;
+    private ScrollDrag scrollDrag;
+    private float mouseX;
+    private float mouseY;
+
+    public ClickGuiOverlay(Minecraft minecraft) {
+        this.minecraft = minecraft;
+        modules = ModuleManager.getInstance();
+        config = ConfigManager.getInstance();
+        ClickGuiState state = config.clickGuiState();
+        for (ModuleCategory category : modules.categories()) {
+            var panel = new CategoryPanel(category, modules.modules(category), state);
+            panels.put(category, panel);
+            panel.collectOwners(controlOwners);
+        }
+        for (ModuleCategory category : state.stack()) {
+            stack.add(panels.get(category));
+        }
+        horizontalScroll = (float) state.horizontalScroll();
+        searchOpen = state.searchOpen();
+        filteredQuery = state.query();
+        search.query(filteredQuery);
+        needle = CategoryPanel.normalizeSearch(filteredQuery);
+        panels.values().forEach(panel -> panel.filter(needle));
+    }
+
+    public void opened() {
+        active = true;
+        modifiers = 0;
+        animations.clear();
+        animations.beginFrame(config.clickGuiSettings().animationsEnabled());
+        layout(currentViewport());
+        if (searchOpen) {
+            context.focus(search);
+        }
+    }
+
+    public void closing() {
+        if (!active) {
+            return;
+        }
+        active = false;
+        if (capture != null) {
+            SettingControl owner = capture;
+            dispatch(owner, () -> owner.mouseReleased(context, mouseX, mouseY, captureButton, modifiers));
+        }
+        context.focus(null);
+        cancelPointer();
+        keyboardFocus = null;
+        focusVisible = false;
+        config.saveClickGuiState(snapshot());
+    }
+
+    public void focusLost() {
+        context.focus(null);
+        cancelPointer();
+        keyboardFocus = null;
+        focusVisible = false;
+        modifiers = 0;
+    }
+
+    public void paint(GuiCanvas paint, double pointerX, double pointerY, float alpha) {
+        animations.beginFrame(config.clickGuiSettings().animationsEnabled());
+        layout(paint.viewport());
+        removeHiddenFocus();
+        mouseX = (float) pointerX;
+        mouseY = (float) pointerY;
+        paint.opacity(alpha);
+        paint.cursor(CursorTypes.ARROW);
+
+        boolean overSearch = searchOpen && search.bounds().contains(mouseX, mouseY);
+        boolean overTrack = horizontalTrack != null && horizontalTrack.contains(mouseX, mouseY);
+        CategoryPanel target = overSearch || overTrack || !active ? null : panelAt(mouseX, mouseY);
+        for (CategoryPanel panel : stack) {
+            if (panel.bounds().right() <= 0 || panel.bounds().x() >= viewport.width()) {
+                continue;
+            }
+            RowLayout hoverRow = target == panel ? panel.rowAt(mouseX, mouseY) : null;
+            ControlLayout hoverControl = target == panel ? panel.controlAt(mouseX, mouseY) : null;
+            boolean overHeader = target == panel && panel.header().contains(mouseX, mouseY);
+            if (panelDrag != null || overHeader) {
+                paint.cursor(CursorTypes.RESIZE_ALL);
+            } else if (hoverRow != null
+                    && (hoverRow.row().module.isToggleable() || panel.canRevealSettings(hoverRow.row()))) {
+                paint.cursor(CursorTypes.POINTING_HAND);
+            }
+            paint.graphics().nextStratum();
+            panel.draw(paint, context, hoverRow, hoverControl, mouseX, mouseY,
+                    focusVisible ? keyboardFocus : null, !needle.isEmpty(), overHeader);
+        }
+        if (horizontalTrack != null) {
+            paint.graphics().nextStratum();
+            fill(paint, horizontalTrack, 0x7d05193d);
+            fill(paint, horizontalThumb, 0xff607989);
+            if (overTrack && active) {
+                paint.cursor(CursorTypes.RESIZE_EW);
+            }
+        }
+        if (searchOpen) {
+            paint.graphics().nextStratum();
+            search.clearFocused(focusVisible && keyboardFocus == CLEAR_SEARCH);
+            search.draw(paint, context, active ? mouseX : -1, active ? mouseY : -1);
+        }
+    }
+
+    public void mousePressed(double x, double y, int button, int modifiers, boolean opener) {
+        this.modifiers = modifiers;
+        pointerButton = button;
+        updatePointer(x, y);
+        if (focus != null && focus.capturesMousePress(button)) {
+            SettingControl owner = focus;
+            if (dispatch(owner, () -> owner.mousePressed(context, mouseX, mouseY, button, modifiers))) {
+                return;
+            }
+        }
+        if (capture != null || panelDrag != null || scrollDrag != null) {
+            return;
+        }
+
+        boolean editorOwnsOpener = ownsOpener();
+        Target target = targetAt(mouseX, mouseY);
+        SettingControl clicked = target.control();
+        if (focus != null && (focus != clicked || !focus.keepsFocusOnPress(mouseX, mouseY, button))) {
+            float oldScale = viewport.pixelScale();
+            context.focus(null);
+            layout(currentViewport());
+            float conversion = oldScale / viewport.pixelScale();
+            mouseX *= conversion;
+            mouseY *= conversion;
+            target = targetAt(mouseX, mouseY);
+            clicked = target.control();
+        }
+        focusVisible = false;
+        if (opener && !editorOwnsOpener && !searchOpen && !target.resetsPanel(button)) {
+            ClickGuiController.close();
+            return;
+        }
+
+        if (target.overSearch()) {
+            if (button == MOUSE_BUTTON_LEFT && search.clear().contains(mouseX, mouseY)) {
+                pressedTarget = CLEAR_SEARCH;
+            } else if (clicked != null) {
+                dispatchMousePress(clicked, button, modifiers);
+            }
+            return;
+        }
+        if (target.horizontalScrollbar()) {
+            if (button == MOUSE_BUTTON_LEFT) {
+                startHorizontalScroll();
+            }
+            return;
+        }
+
+        CategoryPanel panel = target.panel();
+        if (panel == null) {
+            keyboardFocus = null;
+            return;
+        }
+        RowLayout row = target.row();
+        if (row != null && button == MOUSE_BUTTON_LEFT && !row.row().module.isToggleable()) {
+            keyboardFocus = null;
+            return;
+        }
+        raise(panel);
+        if (target.header()) {
+            pressHeader(panel, button);
+        } else if (clicked != null) {
+            keyboardFocus = null;
+            dispatchMousePress(clicked, button, modifiers);
+        } else if (row != null) {
+            pressRow(panel, row.row(), button);
+        } else if (target.verticalScrollbar() && button == MOUSE_BUTTON_LEFT) {
+            startVerticalScroll(panel);
+        } else {
+            keyboardFocus = null;
+        }
+    }
+
+    private void dispatchMousePress(SettingControl clicked, int button, int modifiers) {
+        dispatch(clicked, () -> clicked.mousePressed(context, mouseX, mouseY, button, modifiers));
+    }
+
+    private void pressHeader(CategoryPanel panel, int button) {
+        boolean chevron = panel.fold().contains(mouseX, mouseY);
+        if (button == MOUSE_BUTTON_MIDDLE) {
+            panel.position = null;
+        } else if (button == MOUSE_BUTTON_RIGHT || button == MOUSE_BUTTON_LEFT && chevron) {
+            keyboardFocus = panel;
+            panel.folded = !panel.folded;
+            removeHiddenFocus();
+        } else if (button == MOUSE_BUTTON_LEFT) {
+            keyboardFocus = null;
+            panelDrag = new PanelDrag(panel, mouseX + horizontalScroll - panel.left, mouseY - panel.top);
+        }
+    }
+
+    private void pressRow(CategoryPanel panel, ModuleRow row, int button) {
+        if (button == MOUSE_BUTTON_RIGHT && panel.canRevealSettings(row)) {
+            keyboardFocus = row;
+            row.expanded = !row.expanded;
+            removeHiddenFocus();
+        } else if (button == MOUSE_BUTTON_LEFT) {
+            keyboardFocus = row;
+            pressedTarget = row;
+        }
+    }
+
+    public void mouseReleased(double x, double y, int button, int modifiers) {
+        this.modifiers = modifiers;
+        updatePointer(x, y);
+        if (capture != null && captureButton == button) {
+            SettingControl owner = capture;
+            dispatch(owner, () -> owner.mouseReleased(context, mouseX, mouseY, button, modifiers));
+            context.releaseCapture(owner);
+        } else if (focus != null && (focus.capturesMousePress(button) || button != MOUSE_BUTTON_LEFT)) {
+            SettingControl owner = focus;
+            dispatch(owner, () -> owner.mouseReleased(context, mouseX, mouseY, button, modifiers));
+        }
+        if (button != MOUSE_BUTTON_LEFT) {
+            return;
+        }
+        panelDrag = null;
+        scrollDrag = null;
+        Object pressed = pressedTarget;
+        pressedTarget = null;
+        Target target = targetAt(mouseX, mouseY);
+        if (pressed == CLEAR_SEARCH && target.overSearch() && search.clear().contains(mouseX, mouseY)) {
+            clearSearch();
+        } else if (pressed instanceof ModuleRow row && target.row() != null && target.row().row() == row) {
+            toggle(row);
+        }
+    }
+
+    public void mouseMoved(double x, double y) {
+        updatePointer(x, y);
+        if (capture != null) {
+            SettingControl owner = capture;
+            dispatch(owner, () -> owner.mouseDragged(context, mouseX, mouseY, captureButton, modifiers));
+        } else if (panelDrag != null) {
+            panelDrag.panel().dragTo(viewport, boardWidth, boardHeight,
+                    mouseX + horizontalScroll - panelDrag.offsetX(), mouseY - panelDrag.offsetY());
+        } else if (scrollDrag != null) {
+            moveScrollbar();
+        }
+    }
+
+    public void mouseScrolled(double x, double y, double horizontal, double vertical) {
+        updatePointer(x, y);
+        if (capture != null || panelDrag != null || scrollDrag != null) {
+            return;
+        }
+        Target target = targetAt(mouseX, mouseY);
+        if (target.overSearch()) {
+            return;
+        }
+        boolean shift = InputConstants.isKeyDown(KEY_LSHIFT) || InputConstants.isKeyDown(KEY_RSHIFT);
+        CategoryPanel panel = target.panel();
+        SettingControl control = target.control();
+        if (!shift && vertical != 0 && panel != null && !panel.folded) {
+            if (control != null && dispatch(control, () -> control.mouseScrolled(context, mouseX, mouseY, vertical))) {
+                return;
+            }
+            if (panel.maximumScroll() > 0) {
+                panel.scrollBy(viewport, (float) -vertical * VERTICAL_WHEEL_STEP);
+                scrollHorizontally((float) -horizontal * HORIZONTAL_WHEEL_STEP);
+                return;
+            }
+        }
+        double amount = horizontal != 0 ? horizontal : vertical;
+        scrollHorizontally((float) -amount * HORIZONTAL_WHEEL_STEP);
+    }
+
+    public void keyPressed(KeyEvent event, boolean opener) {
+        modifiers = event.modifiers();
+        layout(currentViewport());
+        removeHiddenFocus();
+        int key = event.key();
+        if (composing && (key == KEY_ESCAPE || key == KEY_TAB)) {
+            if (key == KEY_ESCAPE) {
+                clearComposition();
+            }
+            return;
+        }
+
+        if (focus != null) {
+            SettingControl owner = focus;
+            if (dispatch(owner, () -> owner.keyPressed(context, event))) {
+                if (owner == search) {
+                    syncSearch();
+                } else if (focus == owner && isNavigation(key)) {
+                    revealFocusedControl();
+                }
+                return;
+            }
+        }
+
+        if (key == KEY_ESCAPE) {
+            if (capture != null || panelDrag != null || scrollDrag != null || pressedTarget != null) {
+                cancelPointer();
+            } else if (searchOpen) {
+                clearSearch();
+            } else {
+                ClickGuiController.close();
+            }
+            return;
+        }
+        if (opener && !event.repeat() && !searchOpen && !ownsOpener()
+                && panelDrag == null && scrollDrag == null && pressedTarget == null) {
+            ClickGuiController.close();
+            return;
+        }
+        if (key == KEY_TAB) {
+            moveKeyboardFocus((modifiers & InputConstants.MOD_SHIFT) != 0);
+        } else if (focus == null && keyboardFocus != null) {
+            invokeKeyboardFocus(key, event.repeat());
+        }
+    }
+
+    public void keyReleased(KeyEvent event) {
+        modifiers = event.modifiers();
+        if (focus != null) {
+            SettingControl owner = focus;
+            dispatch(owner, () -> owner.keyReleased(context, event));
+        }
+    }
+
+    public void charTyped(CharacterEvent event) {
+        if (!event.isAllowedChatCharacter()) {
+            return;
+        }
+        String text = event.codepointAsString();
+        if (focus != null) {
+            SettingControl owner = focus;
+            if (dispatch(owner, () -> owner.charTyped(context, text))) {
+                composing = false;
+                if (owner == search) {
+                    syncSearch();
+                }
+                return;
+            }
+        }
+        if (ownsOpener() || capture != null || panelDrag != null || text.isBlank()) {
+            return;
+        }
+        boolean newSearch = !searchOpen;
+        openSearch();
+        if (!newSearch || !"/".equals(text)) {
+            search.charTyped(context, text);
+            syncSearch();
+        }
+    }
+
+    public void preedit(PreeditEvent event) {
+        String text = event == null ? "" : event.fullText();
+        int caret = event == null ? 0 : event.caretPosition();
+        if (text.isEmpty()) {
+            composing = false;
+        }
+        int selection = event != null && event.blocks().size() > 1
+                ? event.blocks().get(event.focusedBlock()).length() : 0;
+        if (focus != null) {
+            SettingControl owner = focus;
+            if (dispatch(owner, () -> owner.preedit(context, text, caret, selection))) {
+                composing = !text.isEmpty();
+                return;
+            }
+        }
+        if (!text.isEmpty() && !ownsOpener() && panelDrag == null) {
+            openSearch();
+            search.preedit(context, text, caret, selection);
+            composing = true;
+        }
+    }
+
+    private void clearComposition() {
+        if (composing) {
+            composing = false;
+            if (focus != null) {
+                focus.preedit(context, "", 0, 0);
+            }
+            ClickGuiController.clearComposition();
+        }
+    }
+
+    public ImeBounds imeBounds() {
+        return active && focus != null ? focus.imeBounds() : null;
+    }
+
+    private void invokeKeyboardFocus(int key, boolean repeat) {
+        boolean activation = key == KEY_SPACE || key == KEY_RETURN || key == KEY_NUMPADENTER;
+        if (keyboardFocus instanceof ModuleRow row) {
+            if (activation && !repeat && row.module.isToggleable()) {
+                toggle(row);
+            } else if ((key == KEY_LEFT || key == KEY_RIGHT) && panels.get(row.module.category()).canRevealSettings(row)) {
+                row.expanded = key == KEY_RIGHT;
+                focusVisible = true;
+            }
+        } else if (keyboardFocus == CLEAR_SEARCH && activation && !repeat) {
+            clearSearch();
+        } else if (keyboardFocus instanceof CategoryPanel panel) {
+            if (activation && !repeat) {
+                panel.folded = !panel.folded;
+            } else if (key == KEY_LEFT || key == KEY_RIGHT) {
+                panel.folded = key == KEY_LEFT;
+            }
+            focusVisible = true;
+        }
+    }
+
+    private boolean ownsOpener() {
+        return capture != null || focus != null
+                && (focus.imeBounds() != null || focus.capturesMousePress(MOUSE_BUTTON_MIDDLE));
+    }
+
+    private void toggle(ModuleRow row) {
+        try {
+            modules.toggle(row.module);
+            config.saveActiveAfterChange();
+        } catch (RuntimeException failure) {
+            SpectrumClient.LOGGER.error("Could not toggle module {} from ClickGUI", row.module.id(), failure);
+            ChatFormatter.error("Could not toggle " + row.module.name() + ".");
+        }
+    }
+
+    private void moveKeyboardFocus(boolean backward) {
+        List<FocusTarget> targets = new ArrayList<>();
+        for (CategoryPanel panel : panels.values()) {
+            targets.add(new FocusTarget(panel, panel, panel.header().y()));
+            if (!panel.folded) {
+                for (RowLayout row : panel.rowLayouts()) {
+                    if (row.row().module.isToggleable() || panel.canRevealSettings(row.row())) {
+                        targets.add(new FocusTarget(panel, row.row(), row.face().y() + row.face().height() / 2));
+                    }
+                    if (row.row().expanded) {
+                        for (int i = row.firstControl(); i < row.controlEnd(); i++) {
+                            var item = panel.controls().get(i);
+                            if (item.control().focusable() && item.reveal().overlaps(item.bounds())) {
+                                targets.add(new FocusTarget(panel, item.control(), item.control().focusY()));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (searchOpen) {
+            targets.add(new FocusTarget(null, search, 0));
+            targets.add(new FocusTarget(null, CLEAR_SEARCH, 0));
+        }
+
+        Object old = focus == null ? keyboardFocus : focus;
+        int previous = -1;
+        for (int i = 0; i < targets.size(); i++) {
+            if (targets.get(i).target() == old) {
+                previous = i;
+                break;
+            }
+        }
+        int index = previous < 0 && backward ? targets.size() - 1
+                : Math.floorMod(previous + (backward ? -1 : 1), targets.size());
+        FocusTarget target = targets.get(index);
+        if (target.target() instanceof SettingControl control) {
+            context.focus(control);
+            dispatch(control, () -> control.focusEntered(context, backward));
+        } else {
+            context.focus(null);
+            keyboardFocus = target.target();
+        }
+        focusVisible = true;
+        if (target.panel() != null) {
+            bringPanelIntoView(target.panel());
+            if (target.target() != target.panel()) {
+                float y = focus == null ? target.y() : focus.focusY();
+                target.panel().reveal(viewport, y);
+            }
+        }
+    }
+
+    private void revealFocusedControl() {
+        Module owner = controlOwners.get(focus);
+        if (owner != null) {
+            layout(currentViewport());
+            CategoryPanel panel = panels.get(owner.category());
+            bringPanelIntoView(panel);
+            panel.reveal(viewport, focus.focusY());
+        }
+    }
+
+    private void bringPanelIntoView(CategoryPanel panel) {
+        float right = panel.bounds().right();
+        if (right > viewport.width()) {
+            scrollHorizontally(right - viewport.width());
+        } else if (panel.bounds().x() < 0) {
+            scrollHorizontally(panel.bounds().x());
+        }
+    }
+
+    private void openSearch() {
+        searchOpen = true;
+        context.focus(search);
+        layout(currentViewport());
+    }
+
+    private void clearSearch() {
+        if (focus == search) {
+            context.focus(null);
+        }
+        searchOpen = false;
+        if (keyboardFocus == CLEAR_SEARCH) {
+            keyboardFocus = null;
+        }
+        search.query("");
+        syncSearch();
+    }
+
+    private void syncSearch() {
+        String next = search.query();
+        if (next.equals(filteredQuery)) {
+            return;
+        }
+        filteredQuery = next;
+        String oldNeedle = needle;
+        needle = CategoryPanel.normalizeSearch(next);
+        if (oldNeedle.equals(needle)) {
+            return;
+        }
+        for (CategoryPanel panel : panels.values()) {
+            if (oldNeedle.isEmpty()) {
+                panel.unfilteredScroll = panel.scroll;
+            }
+            panel.scroll = needle.isEmpty() ? panel.unfilteredScroll : 0;
+            panel.filter(needle);
+        }
+        layout(currentViewport());
+        removeHiddenFocus();
+    }
+
+    private void layout(GuiViewport view) {
+        CategoryPanel client = panels.get(ModuleCategory.CLIENT);
+        double nextScalePercent = config.clickGuiSettings().scalePercent();
+        boolean rescaled = viewport != null && nextScalePercent != scalePercent;
+        float previousRightEdge = rescaled
+                ? (client.left + viewport.snap(WIDTH) - horizontalScroll) * viewport.boardScale() : 0;
+        viewport = view;
+        scalePercent = nextScalePercent;
+        int panelCount = panels.size();
+        float rowWidth = 2 * view.snap(MARGIN) + panelCount * view.snap(WIDTH) + (panelCount - 1) * view.snap(GAP);
+        boardWidth = Math.max(rowWidth, view.snap(view.width()));
+        boardHeight = view.snap(view.height());
+        for (CategoryPanel panel : panels.values()) {
+            panel.place(view, boardWidth, boardHeight);
+        }
+        if (rescaled) {
+            horizontalScroll = client.left + view.snap(WIDTH) - previousRightEdge / view.boardScale();
+        }
+        horizontalScroll = clampHorizontal(horizontalScroll);
+        for (CategoryPanel panel : panels.values()) {
+            panel.layout(view, horizontalScroll, context);
+        }
+        if (searchOpen) {
+            int matches = panels.values().stream().mapToInt(panel -> panel.filteredRows.size()).sum();
+            search.place(view, !needle.isEmpty(), matches);
+        }
+        layoutHorizontalScrollbar();
+    }
+
+    private void layoutHorizontalScrollbar() {
+        float width = viewport.snap(viewport.width());
+        if (width >= boardWidth) {
+            horizontalTrack = horizontalThumb = null;
+            return;
+        }
+        float thickness = Math.max(viewport.pixel(), viewport.snap(5 / viewport.boardScale()));
+        float thumbWidth = Math.min(width, Math.max(viewport.snap(12), viewport.snap(width * width / boardWidth)));
+        float thumbX = viewport.snap((width - thumbWidth) * horizontalScroll / (boardWidth - width));
+        horizontalTrack = new Rect(0, boardHeight - thickness, width, thickness);
+        horizontalThumb = new Rect(thumbX, horizontalTrack.y(), thumbWidth, thickness);
+    }
+
+    private void startHorizontalScroll() {
+        float offset = horizontalThumb.contains(mouseX, mouseY)
+                ? mouseX - horizontalThumb.x() : horizontalThumb.width() / 2;
+        scrollDrag = new ScrollDrag(null, offset, boardWidth - horizontalTrack.width(),
+                horizontalTrack.width() - horizontalThumb.width());
+        moveScrollbar();
+    }
+
+    private void startVerticalScroll(CategoryPanel panel) {
+        Rect thumb = panel.thumb();
+        float offset = thumb.contains(mouseX, mouseY) ? mouseY - thumb.y() : thumb.height() / 2;
+        scrollDrag = new ScrollDrag(panel, offset, panel.maximumScroll(),
+                panel.scrollbar().height() - thumb.height());
+        moveScrollbar();
+    }
+
+    private void moveScrollbar() {
+        if (scrollDrag.range() <= 0) {
+            return;
+        }
+        CategoryPanel panel = scrollDrag.panel();
+        if (panel != null && panel.scrollbar() != null) {
+            float position = mouseY - panel.scrollbar().y() - scrollDrag.offset();
+            panel.scrollThumb(viewport, scrollFromThumb(position));
+        } else if (panel == null && horizontalTrack != null) {
+            horizontalScroll = clampHorizontal(scrollFromThumb(mouseX - scrollDrag.offset()));
+        }
+    }
+
+    private float scrollFromThumb(float position) {
+        return Math.clamp(position / scrollDrag.range(), 0, 1) * scrollDrag.maximum();
+    }
+
+    private float clampHorizontal(float scroll) {
+        float maximum = boardWidth - viewport.snap(viewport.width());
+        return Math.clamp(viewport.snap(scroll), 0, maximum);
+    }
+
+    private void scrollHorizontally(float amount) {
+        horizontalScroll = clampHorizontal(horizontalScroll + amount);
+    }
+
+    private void updatePointer(double x, double y) {
+        mouseX = (float) x;
+        mouseY = (float) y;
+        layout(currentViewport());
+        removeHiddenFocus();
+    }
+
+    private GuiViewport currentViewport() {
+        return GuiViewport.of(minecraft.getWindow(), config.clickGuiSettings().scalePercent());
+    }
+
+    private Target targetAt(float x, float y) {
+        if (searchOpen && search.bounds().contains(x, y)) {
+            return new Target(null, null, search.clear().contains(x, y) ? null : search,
+                    false, true, false, false);
+        }
+        if (horizontalTrack != null && horizontalTrack.contains(x, y)) {
+            return new Target(null, null, null, false, false, true, false);
+        }
+        CategoryPanel panel = panelAt(x, y);
+        if (panel == null) {
+            return new Target(null, null, null, false, false, false, false);
+        }
+        ControlLayout entry = panel.controlAt(x, y);
+        return new Target(panel, panel.rowAt(x, y), entry == null ? null : entry.control(),
+                panel.header().contains(x, y), false, false,
+                panel.scrollbar() != null && panel.scrollbar().contains(x, y));
+    }
+
+    private CategoryPanel panelAt(float x, float y) {
+        for (int i = stack.size() - 1; i >= 0; i--) {
+            CategoryPanel panel = stack.get(i);
+            if (panel.bounds().contains(x, y)) {
+                return panel;
+            }
+        }
+        return null;
+    }
+
+    private void raise(CategoryPanel panel) {
+        stack.remove(panel);
+        stack.add(panel);
+    }
+
+    private void removeHiddenFocus() {
+        if (focus != null && !eligible(focus)) {
+            SettingControl hidden = focus;
+            clearComposition();
+            focus = null;
+            dispatch(hidden, () -> hidden.cancel(context));
+            context.releaseCapture(hidden);
+        }
+        if (capture != null && !eligible(capture)) {
+            SettingControl hidden = capture;
+            capture = null;
+            dispatch(hidden, () -> hidden.cancel(context));
+        }
+        if (keyboardFocus instanceof ModuleRow row) {
+            CategoryPanel panel = panels.get(row.module.category());
+            if (panel.folded || !panel.filteredRows.contains(row)) {
+                keyboardFocus = null;
+            }
+        }
+    }
+
+    private boolean eligible(SettingControl control) {
+        if (control == search) {
+            return searchOpen;
+        }
+        Module owner = controlOwners.get(control);
+        if (owner == null || !control.setting().isVisible()) {
+            return false;
+        }
+        CategoryPanel panel = panels.get(owner.category());
+        return !panel.folded && panel.filteredRows.stream().anyMatch(row -> row.module == owner && row.expanded);
+    }
+
+    private void cancelPointer() {
+        if (capture != null) {
+            SettingControl old = capture;
+            capture = null;
+            dispatch(old, () -> old.cancel(context));
+        }
+        panelDrag = null;
+        scrollDrag = null;
+        pressedTarget = null;
+    }
+
+    private ClickGuiState snapshot() {
+        var placements = new EnumMap<ModuleCategory, ClickGuiState.Panel>(ModuleCategory.class);
+        var expandedModules = new HashSet<String>();
+        var expandedEditors = new HashSet<String>();
+        var choices = new HashMap<String, ClickGuiState.ChoiceList>();
+        for (CategoryPanel panel : panels.values()) {
+            placements.put(panel.category, new ClickGuiState.Panel(panel.position, panel.folded, panel.scroll,
+                    needle.isEmpty() ? panel.scroll : panel.unfilteredScroll));
+            panel.snapshot(expandedModules, expandedEditors, choices);
+        }
+        return new ClickGuiState(placements, stack.stream().map(panel -> panel.category).toList(),
+                expandedModules, expandedEditors, choices, horizontalScroll, searchOpen, search.query());
+    }
+
+    private boolean dispatch(SettingControl control, BooleanSupplier action) {
+        return withDispatch(control, action::getAsBoolean);
+    }
+
+    private void dispatch(SettingControl control, Runnable action) {
+        withDispatch(control, () -> {
+            action.run();
+            return null;
+        });
+    }
+
+    private <T> T withDispatch(SettingControl control, Supplier<T> action) {
+        SettingControl previous = dispatched;
+        dispatched = control;
+        try {
+            return action.get();
+        } finally {
+            dispatched = previous;
+        }
+    }
+
+    private static boolean isNavigation(int key) {
+        return key == KEY_TAB || key == KEY_UP || key == KEY_DOWN || key == KEY_LEFT || key == KEY_RIGHT;
+    }
+
+    private static void fill(GuiCanvas paint, Rect bounds, int color) {
+        paint.rect(bounds.x(), bounds.y(), bounds.width(), bounds.height(), color);
+    }
+
+    private final class ControlContext implements SettingControl.Context {
+        @Override
+        public void focus(SettingControl control) {
+            if (focus == control) {
+                return;
+            }
+            SettingControl previous = focus;
+            clearComposition();
+            focus = control;
+            if (previous != null) {
+                dispatch(previous, () -> previous.blur(this));
+            }
+            if (control != null) {
+                keyboardFocus = null;
+            }
+        }
+
+        @Override
+        public boolean focused(SettingControl control) {
+            return focus == control;
+        }
+
+        @Override
+        public void capture(SettingControl control) {
+            capture = control;
+            captureButton = pointerButton;
+        }
+
+        @Override
+        public void releaseCapture(SettingControl control) {
+            if (capture == control) {
+                capture = null;
+            }
+        }
+
+        @Override
+        public void commit() {
+            Module owner = controlOwners.get(dispatched);
+            if (owner != null) {
+                if (owner == config.clickGuiSettings()) {
+                    layout(currentViewport());
+                    config.rememberClickGuiState(snapshot());
+                }
+                config.saveAfterSettingChange(owner);
+            }
+        }
+
+        @Override
+        public AnimationManager animations() {
+            return animations;
+        }
+
+        @Override
+        public String clipboard() {
+            return minecraft.keyboardHandler.getClipboard();
+        }
+
+        @Override
+        public void clipboard(String text) {
+            minecraft.keyboardHandler.setClipboard(text);
+        }
+
+        @Override
+        public float snap(float value) {
+            return viewport.snap(value);
+        }
+
+        @Override
+        public float pixel() {
+            return viewport.pixel();
+        }
+    }
+
+    private record Target(CategoryPanel panel, RowLayout row, SettingControl control, boolean header, boolean overSearch,
+                          boolean horizontalScrollbar, boolean verticalScrollbar) {
+        private boolean resetsPanel(int button) {
+            return header && button == MOUSE_BUTTON_MIDDLE;
+        }
+    }
+
+    private record PanelDrag(CategoryPanel panel, float offsetX, float offsetY) {}
+
+    private record ScrollDrag(CategoryPanel panel, float offset, float maximum, float range) {}
+
+    private record FocusTarget(CategoryPanel panel, Object target, float y) {}
+}

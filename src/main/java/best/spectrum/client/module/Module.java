@@ -21,6 +21,11 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 public abstract class Module {
+    public enum Capability {
+        TOGGLEABLE,
+        SETTINGS_ONLY
+    }
+
     private static final Pattern PASCAL_CASE = Pattern.compile("[A-Z][A-Za-z0-9]*");
     private static final Pattern ACRONYM_BOUNDARY = Pattern.compile("([A-Z])([A-Z][a-z])");
     private static final Pattern WORD_BOUNDARY = Pattern.compile("([a-z0-9])([A-Z])");
@@ -28,6 +33,7 @@ public abstract class Module {
     private final String name;
     private final String id;
     private final String description;
+    private final Capability capability;
     private final boolean enabledByDefault;
     private List<SettingGroup> groups = new ArrayList<>();
     private ModuleCategory category;
@@ -40,6 +46,14 @@ public abstract class Module {
     }
 
     protected Module(String name, String description, boolean enabledByDefault) {
+        this(name, description, Capability.TOGGLEABLE, enabledByDefault);
+    }
+
+    protected Module(String name, String description, Capability capability) {
+        this(name, description, capability, false);
+    }
+
+    private Module(String name, String description, Capability capability, boolean enabledByDefault) {
         if (!PASCAL_CASE.matcher(name).matches()) {
             throw new IllegalArgumentException("Module name must be PascalCase: " + name);
         }
@@ -47,6 +61,7 @@ public abstract class Module {
         id = WORD_BOUNDARY.matcher(ACRONYM_BOUNDARY.matcher(name).replaceAll("$1-$2"))
                 .replaceAll("$1-$2").toLowerCase(Locale.ROOT);
         this.description = Objects.requireNonNull(description);
+        this.capability = Objects.requireNonNull(capability);
         this.enabledByDefault = enabledByDefault;
     }
 
@@ -81,8 +96,12 @@ public abstract class Module {
         return enabled;
     }
 
+    public final boolean isToggleable() {
+        return capability == Capability.TOGGLEABLE;
+    }
+
     public final boolean isEligibleForEvents() {
-        return enabled && !transitioning;
+        return isToggleable() && enabled && !transitioning;
     }
 
     public final boolean enabledByDefault() {
@@ -118,12 +137,15 @@ public abstract class Module {
     }
 
     final void register(ModuleCategory category) {
-        EventManager.getInstance().register(this);
+        if (isToggleable()) {
+            EventManager.getInstance().register(this);
+        }
         groups = List.copyOf(groups);
         this.category = category;
     }
 
     final void setEnabled(boolean enabled) {
+        requireToggleable();
         if (transitioning) {
             throw new IllegalStateException("Reentrant lifecycle transition: " + id);
         }
@@ -151,6 +173,13 @@ public abstract class Module {
     }
 
     final void setKeybind(Keybind keybind) {
+        requireToggleable();
         this.keybind = Objects.requireNonNull(keybind);
+    }
+
+    private void requireToggleable() {
+        if (!isToggleable()) {
+            throw new IllegalArgumentException(name + " is a settings-only module");
+        }
     }
 }

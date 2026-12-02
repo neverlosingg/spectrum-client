@@ -23,12 +23,17 @@ public final class BindCommand implements ClientCommand {
 
     @Override public void build(LiteralArgumentBuilder<SuggestionContext> command) {
         command.then(RequiredArgumentBuilder.<SuggestionContext, String>argument("module", StringArgumentType.word())
-                .suggests((context, builder) -> SuggestionContext.suggest(ModuleManager.getInstance().modules().stream().map(Module::id), builder))
+                .suggests((context, builder) -> SuggestionContext.suggest(
+                        ModuleManager.getInstance().modules().stream().filter(Module::isToggleable).map(Module::id), builder))
                 .executes(context -> {
                     String id = StringArgumentType.getString(context, "module");
                     Module module = ModuleManager.getInstance().find(id).orElse(null);
                     if (module == null) {
                         ChatFormatter.error("Unknown module: " + id + ".");
+                        return 0;
+                    }
+                    if (!module.isToggleable()) {
+                        ChatFormatter.error(module.name() + " is a settings-only module and cannot be bound.");
                         return 0;
                     }
                     BindCapture.start(module);

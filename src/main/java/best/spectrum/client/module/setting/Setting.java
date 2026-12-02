@@ -15,7 +15,8 @@ import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
 public abstract sealed class Setting<T> permits BooleanSetting, NumberSetting, TextSetting,
-        EnumSetting, EnumMultiSelectSetting, RangeSetting, KeybindSetting, RegistrySetting, RegistryMultiSelectSetting {
+        EnumSetting, EnumMultiSelectSetting, RangeSetting, KeybindSetting, RegistrySetting, RegistryMultiSelectSetting,
+        ColorSetting {
     private final SettingName name;
     private final String description;
     private final BooleanSupplier visibleWhen;

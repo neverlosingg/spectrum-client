@@ -40,13 +40,17 @@ public final class ToggleCommand implements ClientCommand {
     public void build(LiteralArgumentBuilder<SuggestionContext> command) {
         command.then(RequiredArgumentBuilder.<SuggestionContext, String>argument("module", StringArgumentType.word())
                 .suggests((context, suggestions) -> SuggestionContext.suggest(
-                        ModuleManager.getInstance().modules().stream().map(Module::id), suggestions))
+                        ModuleManager.getInstance().modules().stream().filter(Module::isToggleable).map(Module::id), suggestions))
                 .executes(context -> {
                     String id = StringArgumentType.getString(context, "module");
                     ModuleManager modules = ModuleManager.getInstance();
                     Module module = modules.find(id).orElse(null);
                     if (module == null) {
                         ChatFormatter.error("Unknown module: " + id + ".");
+                        return 0;
+                    }
+                    if (!module.isToggleable()) {
+                        ChatFormatter.error("This module cannot be toggled!");
                         return 0;
                     }
                     try {
