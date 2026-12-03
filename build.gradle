@@ -36,8 +36,8 @@ java {
 processResources {
     def metadata = [
         version: project.version,
-        // Fabric normalizes pre-release IDs such as 26.4-pre-2 to 26.4-pre.2.
-        minecraft: minecraft_version.replace('-pre-', '-pre.'),
+        // Fabric normalizes pre-release and release candidate version IDs.
+        minecraft: minecraft_version.replaceAll(/-(pre|rc)-/, '-$1.'),
         loader: loader_version
     ]
 
