@@ -9,16 +9,33 @@ package best.spectrum.client.util.render.font;
 
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import org.lwjgl.PointerBuffer;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.util.freetype.FT_Face;
 import org.lwjgl.util.freetype.FT_GlyphSlot;
+import org.lwjgl.util.freetype.FT_Glyph_Metrics;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
+import java.nio.IntBuffer;
 
-import static org.lwjgl.util.freetype.FreeType.*;
+import static org.lwjgl.util.freetype.FreeType.FT_Done_Face;
+import static org.lwjgl.util.freetype.FreeType.FT_ENCODING_UNICODE;
+import static org.lwjgl.util.freetype.FreeType.FT_Get_First_Char;
+import static org.lwjgl.util.freetype.FreeType.FT_Get_Next_Char;
+import static org.lwjgl.util.freetype.FreeType.FT_LOAD_NO_BITMAP;
+import static org.lwjgl.util.freetype.FreeType.FT_LOAD_NO_HINTING;
+import static org.lwjgl.util.freetype.FreeType.FT_LOAD_NO_SCALE;
+import static org.lwjgl.util.freetype.FreeType.FT_Load_Glyph;
+import static org.lwjgl.util.freetype.FreeType.FT_New_Memory_Face;
+import static org.lwjgl.util.freetype.FreeType.FT_Outline_Translate;
+import static org.lwjgl.util.freetype.FreeType.FT_RENDER_MODE_NORMAL;
+import static org.lwjgl.util.freetype.FreeType.FT_Render_Glyph;
+import static org.lwjgl.util.freetype.FreeType.FT_Select_Charmap;
+import static org.lwjgl.util.freetype.FreeType.FT_Set_Char_Size;
 
 final class FreeTypeFace implements AutoCloseable {
     private static final String DIRECTORY = "/assets/spectrum/font/";
@@ -33,7 +50,7 @@ final class FreeTypeFace implements AutoCloseable {
 
     FreeTypeFace(long library, String filename) {
         byte[] source;
-        try (var stream = FreeTypeFace.class.getResourceAsStream(DIRECTORY + filename)) {
+        try (final InputStream stream = FreeTypeFace.class.getResourceAsStream(DIRECTORY + filename)) {
             if (stream == null) {
                 throw new IOException("Missing bundled font " + filename);
             }
@@ -44,8 +61,8 @@ final class FreeTypeFace implements AutoCloseable {
 
         fontBytes = MemoryUtil.memAlloc(source.length);
         fontBytes.put(source).flip();
-        try (var stack = MemoryStack.stackPush()) {
-            var pointer = stack.mallocPointer(1);
+        try (final MemoryStack stack = MemoryStack.stackPush()) {
+            final PointerBuffer pointer = stack.mallocPointer(1);
             check(FT_New_Memory_Face(library, fontBytes, 0, pointer), "open " + filename);
             face = FT_Face.create(pointer.get(0));
         } catch (RuntimeException | Error failure) {
@@ -53,10 +70,10 @@ final class FreeTypeFace implements AutoCloseable {
             throw failure;
         }
 
-        try (var stack = MemoryStack.stackPush()) {
+        try (final MemoryStack stack = MemoryStack.stackPush()) {
             check(FT_Select_Charmap(face, FT_ENCODING_UNICODE), "select the Unicode character map");
             emScale = 1f / Short.toUnsignedInt(face.units_per_EM());
-            var glyphIndex = stack.mallocInt(1);
+            final IntBuffer glyphIndex = stack.mallocInt(1);
             long codepoint = FT_Get_First_Char(face, glyphIndex);
             while (glyphIndex.get(0) != 0) {
                 glyphIndices.put((int) codepoint, glyphIndex.get(0));
@@ -79,7 +96,7 @@ final class FreeTypeFace implements AutoCloseable {
 
     private Metrics loadMetrics(int index) {
         check(FT_Load_Glyph(face, index, FT_LOAD_NO_SCALE | FT_LOAD_NO_BITMAP), "measure glyph");
-        var metrics = face.glyph().metrics();
+        final FT_Glyph_Metrics metrics = face.glyph().metrics();
         return new Metrics(index, metrics.horiAdvance() * emScale, metrics.horiBearingX() * emScale,
                 -metrics.horiBearingY() * emScale, metrics.width() * emScale, metrics.height() * emScale);
     }
@@ -95,7 +112,7 @@ final class FreeTypeFace implements AutoCloseable {
             currentEmY = emY;
         }
         check(FT_Load_Glyph(face, index, FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP), "load glyph outline");
-        var slot = face.glyph();
+        final FT_GlyphSlot slot = face.glyph();
         FT_Outline_Translate(slot.outline(), shiftX, -shiftY);
         check(FT_Render_Glyph(slot, FT_RENDER_MODE_NORMAL), "rasterize grayscale glyph");
         return slot;

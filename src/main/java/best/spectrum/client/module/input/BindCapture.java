@@ -16,10 +16,11 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 public final class BindCapture {
@@ -46,8 +47,9 @@ public final class BindCapture {
 
     public static void tick(Minecraft minecraft) {
         if (target == null) return;
-        if (ModuleInput.isGameplayInput(minecraft, minecraft.getWindow().handle())) gameplayStarted = true;
-        else if (gameplayStarted) {
+        if (ModuleInput.isGameplayInput(minecraft, minecraft.getWindow().handle())) {
+            gameplayStarted = true;
+        } else if (gameplayStarted) {
             target = null;
             ChatFormatter.info("Bind capture cancelled.");
         }
@@ -57,10 +59,15 @@ public final class BindCapture {
         if (target == null) return false;
         if (!validContext()) return false;
         if (awaitingEnter) {
-            if (action == InputConstants.RELEASE && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) awaitingEnter = false;
+            if (action == InputConstants.RELEASE
+                    && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) {
+                awaitingEnter = false;
+            }
             return action != InputConstants.RELEASE;
         }
-        if (action == InputConstants.PRESS && !event.repeat()) pressedKeys.add(event.key());
+        if (action == InputConstants.PRESS && !event.repeat()) {
+            pressedKeys.add(event.key());
+        }
         if (action != InputConstants.RELEASE) return true;
         if (!pressedKeys.remove(event.key())) return false;
         if (event.key() == InputConstants.KEY_ESCAPE) {
@@ -90,7 +97,9 @@ public final class BindCapture {
         if (target == null) return false;
         if (!validContext()) return false;
         if (awaitingEnter) return action != InputConstants.RELEASE;
-        if (action == InputConstants.PRESS) pressedButtons.add(event.button());
+        if (action == InputConstants.PRESS) {
+            pressedButtons.add(event.button());
+        }
         if (action == InputConstants.RELEASE && !pressedButtons.remove(event.button())) return false;
         if (action == InputConstants.RELEASE && !event.isLeftMouse() && !event.isRightMouse()) {
             finish(Keybind.fromInput(InputConstants.Type.MOUSE.getOrCreate(event.button()), 0));
@@ -111,10 +120,18 @@ public final class BindCapture {
 
     private static String describe(Keybind bind) {
         List<String> keys = new ArrayList<>();
-        if ((bind.modifiers() & InputConstants.MOD_CONTROL) != 0) keys.add("Ctrl");
-        if ((bind.modifiers() & InputConstants.MOD_ALT) != 0) keys.add("Alt");
-        if ((bind.modifiers() & InputConstants.MOD_SHIFT) != 0) keys.add("Shift");
-        if ((bind.modifiers() & InputConstants.MOD_SUPER) != 0) keys.add("Super");
+        if ((bind.modifiers() & InputConstants.MOD_CONTROL) != 0) {
+            keys.add("Ctrl");
+        }
+        if ((bind.modifiers() & InputConstants.MOD_ALT) != 0) {
+            keys.add("Alt");
+        }
+        if ((bind.modifiers() & InputConstants.MOD_SHIFT) != 0) {
+            keys.add("Shift");
+        }
+        if ((bind.modifiers() & InputConstants.MOD_SUPER) != 0) {
+            keys.add("Super");
+        }
         keys.add(bind.key().getDisplayName().getString());
         return String.join(" + ", keys);
     }

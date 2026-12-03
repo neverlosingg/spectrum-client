@@ -40,7 +40,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.DoubleFunction;
 
-import static best.spectrum.client.util.render.ShapeGeometry.*;
+import static best.spectrum.client.util.render.ShapeGeometry.Mesh;
+import static best.spectrum.client.util.render.ShapeGeometry.TAU;
+import static best.spectrum.client.util.render.ShapeGeometry.X;
+import static best.spectrum.client.util.render.ShapeGeometry.Y;
+import static best.spectrum.client.util.render.ShapeGeometry.Z;
+import static best.spectrum.client.util.render.ShapeGeometry.circle;
+import static best.spectrum.client.util.render.ShapeGeometry.distinct;
+import static best.spectrum.client.util.render.ShapeGeometry.hasArea;
+import static best.spectrum.client.util.render.ShapeGeometry.onPlane;
+import static best.spectrum.client.util.render.ShapeGeometry.perpendicular;
+import static best.spectrum.client.util.render.ShapeGeometry.positive;
+import static best.spectrum.client.util.render.ShapeGeometry.unit;
 
 public final class Renderer3d {
     private static final RenderType WORLD_LINES = renderType("lines", true, false);

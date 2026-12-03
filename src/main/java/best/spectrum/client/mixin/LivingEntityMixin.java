@@ -24,7 +24,7 @@ abstract class LivingEntityMixin {
     ), cancellable = true)
     private void spectrum$preJump(CallbackInfo callback) {
         if ((Object) this instanceof LocalPlayer player) {
-            JumpEvent.PRE event = new JumpEvent.PRE(player);
+            JumpEvent.Pre event = new JumpEvent.Pre(player);
             EventManager.getInstance().post(event);
             if (event.isCancelled()) {
                 callback.cancel();
@@ -35,7 +35,7 @@ abstract class LivingEntityMixin {
     @Inject(method = "jumpFromGround", at = @At("TAIL"))
     private void spectrum$postJump(CallbackInfo callback) {
         if ((Object) this instanceof LocalPlayer player) {
-            EventManager.getInstance().post(new JumpEvent.POST(player));
+            EventManager.getInstance().post(new JumpEvent.Post(player));
         }
     }
 }

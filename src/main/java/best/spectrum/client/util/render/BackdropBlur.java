@@ -31,6 +31,7 @@ import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.system.MemoryStack;
 
+import java.nio.ByteBuffer;
 import java.util.function.Supplier;
 
 final class BackdropBlur implements AutoCloseable {
@@ -72,14 +73,15 @@ final class BackdropBlur implements AutoCloseable {
     private static GpuBufferSlice direction(CommandEncoder encoder, float stepX, float stepY, float sigma) {
         int alignment = RenderSystem.getDevice().getDeviceInfo().limits().minUniformOffsetAlignment();
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            var data = Std140Builder.onStack(stack, 16).putVec4(stepX, stepY, sigma, 0).get();
+            final ByteBuffer data = Std140Builder.onStack(stack, 16).putVec4(stepX, stepY, sigma, 0).get();
             return encoder.transientMemory().uploadGpu(data, alignment, GpuBuffer.USAGE_UNIFORM);
         }
     }
 
     private static void draw(CommandEncoder encoder, Supplier<String> label, RenderPipeline pipeline,
                              GpuTextureView source, RenderTarget output, GpuBufferSlice direction) {
-        var descriptor = new RenderPassDescriptor.Builder(label, RenderPassLayouts.COLOR_ONLY);
+        final RenderPassDescriptor.Builder descriptor =
+                new RenderPassDescriptor.Builder(label, RenderPassLayouts.COLOR_ONLY);
         descriptor.withAttachmentDontLoad(output.getColorTextureView());
         try (RenderPass pass = encoder.createRenderPass(descriptor.build())) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));

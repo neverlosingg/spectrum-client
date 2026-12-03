@@ -27,6 +27,7 @@ import org.joml.Matrix3x2f;
 import org.joml.Vector2d;
 import org.joml.Vector2fc;
 
+import java.util.Iterator;
 import java.util.List;
 
 public final class Renderer2d {
@@ -117,7 +118,7 @@ public final class Renderer2d {
         }
 
         float[] vertices = new float[(size - 2) * 6];
-        var iterator = points.iterator();
+        final Iterator<? extends Vector2fc> iterator = points.iterator();
         Vector2fc first = iterator.next();
         Vector2fc previous = iterator.next();
         for (int i = 0; iterator.hasNext(); i += 6) {

@@ -62,7 +62,9 @@ public final class ValueEditor {
         if (editing()) return;
         original = current.get();
         buffer.set(original);
-        if (selectAll) buffer.selectAll();
+        if (selectAll) {
+            buffer.selectAll();
+        }
         invalid = false;
         rejectedAt = 0;
     }
@@ -138,14 +140,18 @@ public final class ValueEditor {
         if (key == InputConstants.KEY_ESCAPE) {
             releaseDrag(context);
             cancel();
-            if (clearFocus) context.clearFocus(owner);
+            if (clearFocus) {
+                context.clearFocus(owner);
+            }
             return true;
         }
         if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
             if (!buffer.composing() && apply(context)) {
                 releaseDrag(context);
                 cancel();
-                if (clearFocus) context.clearFocus(owner);
+                if (clearFocus) {
+                    context.clearFocus(owner);
+                }
             }
             return true;
         }
@@ -179,7 +185,9 @@ public final class ValueEditor {
         if (!editing()) return;
         boolean accepted = apply(context);
         cancel();
-        if (!accepted) rejectedAt = System.nanoTime();
+        if (!accepted) {
+            rejectedAt = System.nanoTime();
+        }
     }
 
     public void cancel() {
@@ -200,7 +208,9 @@ public final class ValueEditor {
             invalid = true;
             return false;
         }
-        if (!Objects.equals(before, commitSnapshot.get())) context.commit();
+        if (!Objects.equals(before, commitSnapshot.get())) {
+            context.commit();
+        }
         return true;
     }
 
@@ -242,13 +252,17 @@ public final class ValueEditor {
             paint.rect(x, y, width, height, SettingControl.CONTROL);
             paint.outline(x, y, width, height, 0, Math.max(paint.pixel(), paint.snap(SettingControl.LINE)), feedback);
         }
-        if (hovered) paint.cursor(CursorTypes.IBEAM);
+        if (hovered) {
+            paint.cursor(CursorTypes.IBEAM);
+        }
         if (editing) {
             buffer.draw(paint, x + PADDING, y, width - 2 * PADDING, height,
                     SettingControl.TEXT, true, SettingControl.TEXT_SIZE, rightAligned);
         } else {
             String text = caption == null ? current.get() : caption;
-            if (!text.equals(idle.value())) idle.set(text);
+            if (!text.equals(idle.value())) {
+                idle.set(text);
+            }
             int ink = framed ? SettingControl.TEXT : SettingControl.mix(SettingControl.ACCENT, ERROR, pulse);
             idle.draw(paint, x + PADDING, y, width - 2 * PADDING, height,
                     ink, false, SettingControl.TEXT_SIZE, rightAligned);

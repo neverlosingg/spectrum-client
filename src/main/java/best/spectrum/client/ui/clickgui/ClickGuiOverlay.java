@@ -17,8 +17,8 @@ import best.spectrum.client.ui.clickgui.CategoryPanel.ControlLayout;
 import best.spectrum.client.ui.clickgui.CategoryPanel.ModuleRow;
 import best.spectrum.client.ui.clickgui.CategoryPanel.RowLayout;
 import best.spectrum.client.ui.clickgui.screen.ClickGuiController;
-import best.spectrum.client.ui.component.SettingControl.ImeBounds;
 import best.spectrum.client.ui.component.SettingControl;
+import best.spectrum.client.ui.component.SettingControl.ImeBounds;
 import best.spectrum.client.util.ChatFormatter;
 import best.spectrum.client.util.animation.AnimationManager;
 import best.spectrum.client.util.render.GuiCanvas;
@@ -105,7 +105,7 @@ public final class ClickGuiOverlay {
         config = ConfigManager.getInstance();
         ClickGuiState state = config.clickGuiState();
         for (ModuleCategory category : modules.categories()) {
-            var panel = new CategoryPanel(category, modules.modules(category), state);
+            final CategoryPanel panel = new CategoryPanel(category, modules.modules(category), state);
             panels.put(category, panel);
             panel.collectOwners(controlOwners);
         }
@@ -529,7 +529,7 @@ public final class ClickGuiOverlay {
                     }
                     if (row.row().expanded) {
                         for (int i = row.firstControl(); i < row.controlEnd(); i++) {
-                            var item = panel.controls().get(i);
+                            final CategoryPanel.ControlLayout item = panel.controls().get(i);
                             if (item.control().focusable() && item.reveal().overlaps(item.bounds())) {
                                 targets.add(new FocusTarget(panel, item.control(), item.control().focusY()));
                             }
@@ -803,10 +803,10 @@ public final class ClickGuiOverlay {
     }
 
     private ClickGuiState snapshot() {
-        var placements = new EnumMap<ModuleCategory, ClickGuiState.Panel>(ModuleCategory.class);
-        var expandedModules = new HashSet<String>();
-        var expandedEditors = new HashSet<String>();
-        var choices = new HashMap<String, ClickGuiState.ChoiceList>();
+        final EnumMap<ModuleCategory, ClickGuiState.Panel> placements = new EnumMap<>(ModuleCategory.class);
+        final HashSet<String> expandedModules = new HashSet<>();
+        final HashSet<String> expandedEditors = new HashSet<>();
+        final HashMap<String, ClickGuiState.ChoiceList> choices = new HashMap<>();
         for (CategoryPanel panel : panels.values()) {
             placements.put(panel.category, new ClickGuiState.Panel(panel.position, panel.folded, panel.scroll,
                     needle.isEmpty() ? panel.scroll : panel.unfilteredScroll));

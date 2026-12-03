@@ -187,22 +187,28 @@ public final class TextBuffer {
     private void copy(SettingControl.Context context, boolean cut) {
         if (anchor == caret) return;
         context.clipboard(value.substring(selectionStart(), selectionEnd()));
-        if (cut) replaceSelection("");
+        if (cut) {
+            replaceSelection("");
+        }
     }
 
     private void delete(boolean forward, boolean word) {
-        if (caret == anchor) anchor = word ? wordBoundary(forward) : adjacent(caret, forward);
+        if (caret == anchor) {
+            anchor = word ? wordBoundary(forward) : adjacent(caret, forward);
+        }
         replaceSelection("");
     }
 
     private void insert(String input) {
         clearPreedit();
         if (input == null || input.isEmpty()) return;
-        var singleLine = new StringBuilder(input.length());
+        final StringBuilder singleLine = new StringBuilder(input.length());
         input.codePoints().filter(code -> !Character.isISOControl(code)
                         && code != 0x2028 && code != 0x2029)
                 .forEach(singleLine::appendCodePoint);
-        if (!singleLine.isEmpty()) replaceSelection(singleLine.toString());
+        if (!singleLine.isEmpty()) {
+            replaceSelection(singleLine.toString());
+        }
     }
 
     private void replaceSelection(String replacement) {
@@ -210,7 +216,9 @@ public final class TextBuffer {
         value = value.substring(0, start) + replacement + value.substring(selectionEnd());
         characters.setText(value);
         int next = start + replacement.length();
-        if (!characters.isBoundary(next)) next = adjacent(next, true);
+        if (!characters.isBoundary(next)) {
+            next = adjacent(next, true);
+        }
         moveTo(next, false);
     }
 
@@ -224,7 +232,9 @@ public final class TextBuffer {
 
     private void moveTo(int next, boolean extendSelection) {
         caret = next;
-        if (!extendSelection) anchor = caret;
+        if (!extendSelection) {
+            anchor = caret;
+        }
         restartBlink();
     }
 
@@ -264,11 +274,13 @@ public final class TextBuffer {
                 ? value.substring(0, start) + composition + value.substring(selectionEnd())
                 : value;
         int displayedCaret = showPreedit ? start + compositionCaret : caret;
-        if (focused) scrollToCaret(displayed, displayedCaret);
+        if (focused) {
+            scrollToCaret(displayed, displayedCaret);
+        }
         float left = origin(displayed, focused);
         float textTop = y + (height - size) / 2;
         float baseline = y + FontRenderer.baseline(size, FontRenderer.Weight.REGULAR, height);
-        try (var clip = paint.clip(x, y, width, height)) {
+        try (final GuiCanvas.Clip clip = paint.clip(x, y, width, height)) {
             if (showPreedit) {
                 float begin = left + measure(displayed.substring(0, start));
                 float end = left + measure(displayed.substring(0, start + composition.length()));

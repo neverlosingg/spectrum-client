@@ -76,13 +76,15 @@ final class KeybindControl extends SettingControl {
         float buttonHeight = paint.snap(rowHeight - (ROW_HEIGHT - CONTROL_HEIGHT));
         float buttonY = paint.snap(y + (rowHeight - buttonHeight) / 2);
         boolean hovered = hit(mouseX, mouseY, x, y, width, rowHeight);
-        if (hovered) paint.cursor(CursorTypes.POINTING_HAND);
+        if (hovered) {
+            paint.cursor(CursorTypes.POINTING_HAND);
+        }
         drawLabel(paint, value.displayName(), width - buttonWidth - 6, rowHeight);
         float border = context.animations().animate(highlight, hovered || context.focused(this), Motion.HOVER_COLOR);
         paint.rect(buttonX, buttonY, buttonWidth, buttonHeight, CONTROL);
         paint.outline(buttonX, buttonY, buttonWidth, buttonHeight, 0, Math.max(paint.pixel(), paint.snap(LINE)),
                 listening ? ACCENT : mix(BORDER, FOCUS, border));
-        try (var clip = paint.clip(buttonX + BUTTON_PADDING, buttonY,
+        try (final GuiCanvas.Clip clip = paint.clip(buttonX + BUTTON_PADDING, buttonY,
                 Math.max(0, buttonWidth - 2 * BUTTON_PADDING), buttonHeight)) {
             float baseline = buttonY + (buttonHeight - captionLines.size() * CAPTION_LINE) / 2
                     + FontRenderer.baseline(TEXT_SIZE, FontRenderer.Weight.REGULAR, CAPTION_LINE);
@@ -92,7 +94,7 @@ final class KeybindControl extends SettingControl {
             }
         }
         if (hintProgress > 0) {
-            try (var clip = paint.clip(x, y + rowHeight, width, HINT_HEIGHT * hintProgress)) {
+            try (final GuiCanvas.Clip clip = paint.clip(x, y + rowHeight, width, HINT_HEIGHT * hintProgress)) {
                 paint.text(HINT, x, y + rowHeight + FontRenderer.baseline(HINT_SIZE, FontRenderer.Weight.REGULAR,
                         HINT_HEIGHT), HINT_SIZE, FontRenderer.Weight.REGULAR, MUTED);
             }
@@ -137,10 +139,18 @@ final class KeybindControl extends SettingControl {
 
     private static String describe(Keybind bind) {
         List<String> keys = new ArrayList<>();
-        if ((bind.modifiers() & MOD_CONTROL) != 0) keys.add("CTRL");
-        if ((bind.modifiers() & MOD_ALT) != 0) keys.add("ALT");
-        if ((bind.modifiers() & MOD_SHIFT) != 0) keys.add("SHIFT");
-        if ((bind.modifiers() & MOD_SUPER) != 0) keys.add("SUPER");
+        if ((bind.modifiers() & MOD_CONTROL) != 0) {
+            keys.add("CTRL");
+        }
+        if ((bind.modifiers() & MOD_ALT) != 0) {
+            keys.add("ALT");
+        }
+        if ((bind.modifiers() & MOD_SHIFT) != 0) {
+            keys.add("SHIFT");
+        }
+        if ((bind.modifiers() & MOD_SUPER) != 0) {
+            keys.add("SUPER");
+        }
         keys.add(bind.key().getDisplayName().getString().toUpperCase(Locale.ROOT));
         return String.join("+", keys);
     }
@@ -158,8 +168,11 @@ final class KeybindControl extends SettingControl {
         }
         if (button != InputConstants.MOUSE_BUTTON_LEFT || !hit(mouseX, mouseY, x, y, width, rowHeight)) return false;
         context.focus(this);
-        if (listening) cancel(context);
-        else listening = true;
+        if (listening) {
+            cancel(context);
+        } else {
+            listening = true;
+        }
         return true;
     }
 
@@ -168,7 +181,9 @@ final class KeybindControl extends SettingControl {
         if (!listening) {
             if (key != InputConstants.KEY_SPACE && key != InputConstants.KEY_RETURN
                     && key != InputConstants.KEY_NUMPADENTER) return false;
-            if (!repeat) listening = true;
+            if (!repeat) {
+                listening = true;
+            }
             return true;
         }
         if (key == InputConstants.KEY_TAB) {

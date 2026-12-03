@@ -16,10 +16,11 @@ import best.spectrum.client.ui.component.SettingControl;
 import best.spectrum.client.util.animation.AnimationManager.Motion;
 import best.spectrum.client.util.render.GuiCanvas;
 import best.spectrum.client.util.render.GuiViewport;
-import best.spectrum.client.util.render.font.FontRenderer.Weight;
 import best.spectrum.client.util.render.font.FontRenderer;
+import best.spectrum.client.util.render.font.FontRenderer.Weight;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.util.Mth;
+import org.joml.Matrix3x2fStack;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -76,7 +77,7 @@ final class CategoryPanel {
         this.category = category;
         String id = category.name().toLowerCase(Locale.ROOT);
         title = Character.toUpperCase(id.charAt(0)) + id.substring(1);
-        var saved = state.panel(category);
+        final ClickGuiState.Panel saved = state.panel(category);
         position = saved.position();
         folded = saved.folded();
         scroll = (float) saved.scroll();
@@ -120,7 +121,7 @@ final class CategoryPanel {
     void dragTo(GuiViewport view, float boardWidth, float boardHeight, float x, float y) {
         float previousLeft = left;
         float previousTop = top;
-        var previousPosition = position;
+        final ClickGuiState.Position previousPosition = position;
         position = new ClickGuiState.Position(view.snap(x), view.snap(y));
         place(view, boardWidth, boardHeight);
         if (left != previousLeft || top != previousTop) {
@@ -177,13 +178,13 @@ final class CategoryPanel {
         List<ControlLayout> nextControls = new ArrayList<>();
         for (ModuleRow row : filteredRows) {
             float height = view.snap(Mth.lerp(row.enabledProgress, view.snap(21), view.snap(22.5f)));
-            var face = new Rect(header.x(), y, contentWidth, height);
+            final Rect face = new Rect(header.x(), y, contentWidth, height);
             y += height;
             List<Divider> dividers = new ArrayList<>();
             int firstControl = nextControls.size();
             float settingsHeight = row.reveal > 0 || row.expanded
                     ? layoutSettings(view, row, header.x(), y, contentWidth, dividers, nextControls) : 0;
-            var settings = new Rect(header.x(), y, contentWidth, view.snap(settingsHeight * row.reveal));
+            final Rect settings = new Rect(header.x(), y, contentWidth, view.snap(settingsHeight * row.reveal));
             for (int i = firstControl; i < nextControls.size(); i++) {
                 ControlLayout item = nextControls.get(i);
                 nextControls.set(i, new ControlLayout(row, item.control(), item.bounds(), settings));
@@ -203,7 +204,7 @@ final class CategoryPanel {
         x += inset;
         width = Math.max(0, width - 2 * inset);
         y += frame + view.snap(8);
-        for (var group : row.groups) {
+        for (final Group group : row.groups) {
             List<SettingControl> present = group.controls().stream()
                     .filter(control -> control.setting().isVisible()).toList();
             if (present.isEmpty()) {
@@ -313,13 +314,13 @@ final class CategoryPanel {
             if (row.expanded) {
                 modules.add(row.module.id());
             }
-            for (var group : row.groups) {
+            for (final Group group : row.groups) {
                 for (SettingControl control : group.controls()) {
                     String id = ClickGuiState.editorId(row.module, control.setting());
                     if (control.expanded()) {
                         editors.add(id);
                     }
-                    var choiceList = control.choiceList();
+                    final ClickGuiState.ChoiceList choiceList = control.choiceList();
                     if (choiceList != null && !choiceList.equals(ClickGuiState.ChoiceList.DEFAULT)) {
                         choices.put(id, choiceList);
                     }
@@ -350,7 +351,7 @@ final class CategoryPanel {
         if (list.height() <= 0) {
             return;
         }
-        try (var ignored = paint.clip(list.x(), list.y(), list.width(), list.height())) {
+        try (final GuiCanvas.Clip ignored = paint.clip(list.x(), list.y(), list.width(), list.height())) {
             for (RowLayout item : rowLayouts) {
                 if (list.overlaps(item.face())) {
                     item.row().sampleHover(context, hoveredRow == item);
@@ -405,11 +406,11 @@ final class CategoryPanel {
     @SuppressWarnings("try")
     private void drawSettings(GuiCanvas paint, SettingControl.Context context, RowLayout item,
                               ControlLayout hovered, float mouseX, float mouseY) {
-        var settings = item.settings();
+        final Rect settings = item.settings();
         if (settings.height() <= 0) {
             return;
         }
-        try (var ignored = paint.clip(settings.x(), settings.y(), settings.width(), settings.height())) {
+        try (final GuiCanvas.Clip ignored = paint.clip(settings.x(), settings.y(), settings.width(), settings.height())) {
             fill(paint, settings, SETTINGS_BACKGROUND);
             paint.rect(settings.x(), settings.y(), settings.width(), frame, SETTINGS_BORDER);
             float end = settings.bottom();
@@ -419,9 +420,9 @@ final class CategoryPanel {
             for (Divider divider : item.dividers()) {
                 drawDivider(paint, divider);
             }
-            var clip = settings.intersect(list);
+            final Rect clip = settings.intersect(list);
             for (int i = item.firstControl(); i < item.controlEnd(); i++) {
-                var layout = controls.get(i);
+                final ControlLayout layout = controls.get(i);
                 if (clip.overlaps(layout.bounds())) {
                     boolean hover = layout == hovered;
                     layout.control().draw(paint, context, hover ? mouseX : -1, hover ? mouseY : -1);
@@ -431,11 +432,11 @@ final class CategoryPanel {
     }
 
     private void drawDivider(GuiCanvas paint, Divider divider) {
-        var box = divider.bounds();
+        final Rect box = divider.bounds();
         float textWidth = FontRenderer.width(divider.title(), 10, Weight.MEDIUM);
         float rule = Math.max(0, paint.snap((box.width() - textWidth) / 2 - paint.snap(6)));
         float centerY = box.y() + box.height() / 2;
-        var ink = FontRenderer.inkBounds("H", 10, Weight.MEDIUM);
+        final FontRenderer.InkBounds ink = FontRenderer.inkBounds("H", 10, Weight.MEDIUM);
         float ruleTop = box.y() + (float) Math.floor((box.height() - frame) / 2 / paint.pixel() + 0.0001)
                 * paint.pixel();
         paint.rect(box.x(), ruleTop, rule, frame, FRAME_COLOR);
@@ -446,8 +447,8 @@ final class CategoryPanel {
 
     @SuppressWarnings("try")
     private void drawRow(GuiCanvas paint, RowLayout item, float hover, boolean focused) {
-        var face = item.face();
-        var row = item.row();
+        final Rect face = item.face();
+        final ModuleRow row = item.row();
         float enabled = row.enabledProgress;
         float colorHover = hover > 0 ? row.hoverColor : 0;
         int idle = interpolate(ROW_IDLE, FRAME_COLOR, enabled);
@@ -487,7 +488,7 @@ final class CategoryPanel {
         if (nameWidth > 0) {
             String name = fitModuleName(row.module.name(), nameWidth / textStretch);
             float baseline = baseline(center, MODULE_NAME_SIZE, Weight.REGULAR);
-            try (var ignored = paint.clip(left, faceY, nameWidth, faceHeight)) {
+            try (final GuiCanvas.Clip ignored = paint.clip(left, faceY, nameWidth, faceHeight)) {
                 stretchText(paint, name, left, baseline, MODULE_NAME_SIZE, Weight.REGULAR, ink,
                         MODULE_NAME_SPACING, textStretch);
             }
@@ -510,7 +511,7 @@ final class CategoryPanel {
 
     private static void stretchText(GuiCanvas paint, String label, float x, float y, float size,
                                     Weight weight, int color, float spacing, float stretch) {
-        var pose = paint.graphics().pose();
+        final Matrix3x2fStack pose = paint.graphics().pose();
         pose.pushMatrix().translate(x, 0).scale(stretch, 1).translate(-x, 0);
         try {
             paint.text(label, x, y, size, weight, color, spacing);
@@ -620,10 +621,18 @@ final class CategoryPanel {
             }
             StringBuilder label = new StringBuilder("[");
             int modifiers = bind.modifiers();
-            if ((modifiers & InputConstants.MOD_CONTROL) != 0) label.append("CTRL+");
-            if ((modifiers & InputConstants.MOD_ALT) != 0) label.append("ALT+");
-            if ((modifiers & InputConstants.MOD_SHIFT) != 0) label.append("SHIFT+");
-            if ((modifiers & InputConstants.MOD_SUPER) != 0) label.append("SUPER+");
+            if ((modifiers & InputConstants.MOD_CONTROL) != 0) {
+                label.append("CTRL+");
+            }
+            if ((modifiers & InputConstants.MOD_ALT) != 0) {
+                label.append("ALT+");
+            }
+            if ((modifiers & InputConstants.MOD_SHIFT) != 0) {
+                label.append("SHIFT+");
+            }
+            if ((modifiers & InputConstants.MOD_SUPER) != 0) {
+                label.append("SUPER+");
+            }
             bindLabel = label.append(bind.key().getDisplayName().getString().toUpperCase(Locale.ROOT))
                     .append(']').toString();
             return bindLabel;

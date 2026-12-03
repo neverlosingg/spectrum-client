@@ -171,7 +171,7 @@ public abstract class SettingControl {
 
     protected final void drawLabel(GuiCanvas paint, String label, float maxWidth, float rowHeight) {
         if (maxWidth <= 0) return;
-        try (var clip = paint.clip(x, y, maxWidth, rowHeight)) {
+        try (final GuiCanvas.Clip clip = paint.clip(x, y, maxWidth, rowHeight)) {
             paint.text(label, x, y + FontRenderer.baseline(TEXT_SIZE, FontRenderer.Weight.REGULAR, rowHeight),
                     TEXT_SIZE, FontRenderer.Weight.REGULAR, TEXT);
         }
@@ -230,7 +230,9 @@ public abstract class SettingControl {
         }
 
         default void clearFocus(SettingControl control) {
-            if (focused(control)) focus(null);
+            if (focused(control)) {
+                focus(null);
+            }
         }
     }
 }

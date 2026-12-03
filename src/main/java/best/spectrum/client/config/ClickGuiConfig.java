@@ -8,7 +8,7 @@
 package best.spectrum.client.config;
 
 import best.spectrum.client.module.ModuleCategory;
-import best.spectrum.client.module.impl.client.ClickGUI;
+import best.spectrum.client.module.impl.client.modules.ClickGUI;
 import best.spectrum.client.module.setting.Setting;
 import best.spectrum.client.module.setting.SettingGroup;
 import com.google.gson.JsonArray;
@@ -93,22 +93,23 @@ final class ClickGuiConfig {
     }
 
     private JsonObject snapshot() {
-        var preferences = new JsonObject();
+        final JsonObject preferences = new JsonObject();
         for (Setting<?> setting : settings) {
             preferences.add(setting.id(), SettingsJsonCodec.encode(setting));
         }
-        var snapshot = new JsonObject();
+        final JsonObject snapshot = new JsonObject();
         snapshot.add(PREFERENCES, preferences);
         snapshot.add(BROWSING, encodeBrowsing(state));
         return snapshot;
     }
 
     private Document read(JsonObject encoded) {
-        var reader = new StateReader();
+        final StateReader reader = new StateReader();
         JsonObject preferences = reader.object(encoded.get(PREFERENCES));
         List<Runnable> updates = new ArrayList<>();
         for (Setting<?> setting : settings) {
-            var decoded = SettingsJsonCodec.decode(setting, preferences.get(setting.id()));
+            final SettingsJsonCodec.Decoded<Runnable> decoded =
+                    SettingsJsonCodec.decode(setting, preferences.get(setting.id()));
             reader.malformed |= decoded.malformed();
             updates.add(decoded.value());
         }
@@ -117,12 +118,12 @@ final class ClickGuiConfig {
     }
 
     private static JsonObject encodeBrowsing(ClickGuiState state) {
-        var encoded = new JsonObject();
-        var panels = new JsonObject();
+        final JsonObject encoded = new JsonObject();
+        final JsonObject panels = new JsonObject();
         for (ModuleCategory category : ModuleCategory.values()) {
             ClickGuiState.Panel panel = state.panels().get(category);
             if (panel != null) {
-                var entry = new JsonObject();
+                final JsonObject entry = new JsonObject();
                 entry.add("position", encodePosition(panel.position()));
                 entry.addProperty("folded", panel.folded());
                 entry.addProperty("scroll", panel.scroll());
@@ -131,15 +132,15 @@ final class ClickGuiConfig {
             }
         }
         encoded.add("panels", panels);
-        var stack = new JsonArray();
+        final JsonArray stack = new JsonArray();
         state.stack().forEach(category -> stack.add(categoryId(category)));
         encoded.add("stack", stack);
         encoded.add("expanded-modules", encodeIds(state.expandedModules()));
         encoded.add("expanded-editors", encodeIds(state.expandedEditors()));
 
-        var choices = new JsonObject();
+        final JsonObject choices = new JsonObject();
         state.choices().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
-            var choice = new JsonObject();
+            final JsonObject choice = new JsonObject();
             choice.addProperty("filter", entry.getValue().filter());
             choice.addProperty("scroll", entry.getValue().scroll());
             choices.add(entry.getKey(), choice);
@@ -155,14 +156,14 @@ final class ClickGuiConfig {
         if (position == null) {
             return JsonNull.INSTANCE;
         }
-        var encoded = new JsonObject();
+        final JsonObject encoded = new JsonObject();
         encoded.addProperty("x", position.x());
         encoded.addProperty("y", position.y());
         return encoded;
     }
 
     private static JsonArray encodeIds(Set<String> ids) {
-        var encoded = new JsonArray();
+        final JsonArray encoded = new JsonArray();
         ids.stream().sorted().forEach(encoded::add);
         return encoded;
     }
@@ -191,8 +192,8 @@ final class ClickGuiConfig {
         private boolean malformed;
 
         private ClickGuiState browsing(JsonObject data) {
-            var panels = new EnumMap<ModuleCategory, ClickGuiState.Panel>(ModuleCategory.class);
-            for (var entry : object(data.get("panels")).entrySet()) {
+            final EnumMap<ModuleCategory, ClickGuiState.Panel> panels = new EnumMap<>(ModuleCategory.class);
+            for (final Map.Entry<String, JsonElement> entry : object(data.get("panels")).entrySet()) {
                 ModuleCategory category = category(entry.getKey());
                 if (category == null || !(entry.getValue() instanceof JsonObject panel)) {
                     malformed = true;
@@ -203,8 +204,8 @@ final class ClickGuiConfig {
                         scroll(panel.get("unfiltered-scroll"))));
             }
 
-            var choices = new HashMap<String, ClickGuiState.ChoiceList>();
-            for (var entry : object(data.get("choices")).entrySet()) {
+            final HashMap<String, ClickGuiState.ChoiceList> choices = new HashMap<>();
+            for (final Map.Entry<String, JsonElement> entry : object(data.get("choices")).entrySet()) {
                 if (id(entry.getKey(), EDITOR_ID) == null || !(entry.getValue() instanceof JsonObject choice)) {
                     malformed = true;
                     continue;
@@ -236,7 +237,7 @@ final class ClickGuiConfig {
         }
 
         private <T> Set<T> readIds(JsonElement value, Function<String, T> parser) {
-            var ids = new LinkedHashSet<T>();
+            final LinkedHashSet<T> ids = new LinkedHashSet<>();
             if (value instanceof JsonArray values) {
                 for (JsonElement element : values) {
                     T decoded = parser.apply(text(element));

@@ -9,12 +9,15 @@ package best.spectrum.client.util.render.font;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.gui.render.TextureSetup;
 import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.util.freetype.FT_Bitmap;
+import org.lwjgl.util.freetype.FT_GlyphSlot;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -54,7 +57,7 @@ final class GlyphAtlas implements AutoCloseable {
                     .maxTextureSizeForFormat(GpuFormat.R8_UNORM);
         }
 
-        var slot = face.rasterize(metrics.index(), emX, emY, shiftX, shiftY);
+        final FT_GlyphSlot slot = face.rasterize(metrics.index(), emX, emY, shiftX, shiftY);
         FT_Bitmap bitmap = slot.bitmap();
         if (bitmap.width() == 0 || bitmap.rows() == 0) {
             return null;
@@ -95,7 +98,7 @@ final class GlyphAtlas implements AutoCloseable {
         int targetWidth = large ? largePageDimension(width) : standardSize;
         int targetHeight = large ? largePageDimension(height) : standardSize;
         if (pages.size() < (large ? LARGE_PAGE_LIMIT : STANDARD_PAGE_LIMIT)) {
-            var page = new Page(targetWidth, targetHeight);
+            final Page page = new Page(targetWidth, targetHeight);
             pages.add(page);
             return page.reserve(width, height);
         }
@@ -116,7 +119,7 @@ final class GlyphAtlas implements AutoCloseable {
         previous.shelves.clear();
         previous.shelfBottom = 0;
         if (previous.width < width || previous.height < height) {
-            var replacement = new Page(Math.max(targetWidth, previous.width), Math.max(targetHeight, previous.height));
+            final Page replacement = new Page(Math.max(targetWidth, previous.width), Math.max(targetHeight, previous.height));
             pages.set(pages.indexOf(previous), replacement);
             previous.close();
             previous = replacement;
@@ -185,8 +188,8 @@ final class GlyphAtlas implements AutoCloseable {
         private Page(int width, int height) {
             this.width = width;
             this.height = height;
-            var device = RenderSystem.getDevice();
-            var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            final GpuDevice device = RenderSystem.getDevice();
+            final GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
             texture = device.createTexture("Spectrum glyph atlas", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
                     GpuFormat.R8_UNORM, width, height, 1, 1);
             try {
@@ -218,7 +221,7 @@ final class GlyphAtlas implements AutoCloseable {
                 shelfBottom += height;
             }
 
-            var slot = new Slot(this, best.right, best.y);
+            final Slot slot = new Slot(this, best.right, best.y);
             best.right += width;
             return slot;
         }

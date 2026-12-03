@@ -33,7 +33,7 @@ public record ClickGuiState(
 
     public ClickGuiState {
         panels = Map.copyOf(panels);
-        var ordered = new LinkedHashSet<>(List.copyOf(stack));
+        final LinkedHashSet<ModuleCategory> ordered = new LinkedHashSet<>(List.copyOf(stack));
         ordered.addAll(List.of(ModuleCategory.values()));
         stack = List.copyOf(ordered);
         expandedModules = Set.copyOf(expandedModules);

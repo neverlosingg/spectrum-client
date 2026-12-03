@@ -38,22 +38,6 @@ public final class ModuleManager {
     private final Map<String, Module> byId;
     private final Map<Class<? extends Module>, Module> byClass;
 
-    public static synchronized ModuleManager registerModules() {
-        if (instance == null) {
-            instance = new ModuleManager(new CombatRegistry(), new MovementRegistry(), new PlayerRegistry(),
-                    new RenderRegistry(), new ExploitRegistry(), new MiscRegistry(), new ClientRegistry());
-        }
-        return instance;
-    }
-
-    public static ModuleManager getInstance() {
-        ModuleManager current = instance;
-        if (current == null) {
-            throw new IllegalStateException("Module manager has not been initialized");
-        }
-        return current;
-    }
-
     ModuleManager(ModuleRegistry... registries) {
         Map<ModuleCategory, List<Module>> categoryModules = new EnumMap<>(ModuleCategory.class);
         for (ModuleRegistry registry : registries) {
@@ -82,6 +66,22 @@ public final class ModuleManager {
         byCategory = Map.copyOf(categoryModules);
         byId = Map.copyOf(ids);
         byClass = Map.copyOf(classes);
+    }
+
+    public static synchronized ModuleManager registerModules() {
+        if (instance == null) {
+            instance = new ModuleManager(new CombatRegistry(), new MovementRegistry(), new PlayerRegistry(),
+                    new RenderRegistry(), new ExploitRegistry(), new MiscRegistry(), new ClientRegistry());
+        }
+        return instance;
+    }
+
+    public static ModuleManager getInstance() {
+        ModuleManager current = instance;
+        if (current == null) {
+            throw new IllegalStateException("Module manager has not been initialized");
+        }
+        return current;
     }
 
     public List<ModuleCategory> categories() {

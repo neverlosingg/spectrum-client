@@ -10,7 +10,7 @@ package best.spectrum.client.config;
 import best.spectrum.client.SpectrumClient;
 import best.spectrum.client.module.Module;
 import best.spectrum.client.module.ModuleManager;
-import best.spectrum.client.module.impl.client.ClickGUI;
+import best.spectrum.client.module.impl.client.modules.ClickGUI;
 import best.spectrum.client.module.input.Keybind;
 import best.spectrum.client.module.setting.Setting;
 import best.spectrum.client.module.setting.SettingGroup;
@@ -38,6 +38,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -61,6 +62,15 @@ public final class ConfigManager {
     private final ClickGuiConfig clickGui;
     private char prefix = DEFAULT_PREFIX;
 
+    private ConfigManager(Path directory, ModuleManager modules) {
+        this.modules = modules;
+        activeFile = directory.resolve("config.json");
+        clientFile = directory.resolve("client.json");
+        savedConfigs = directory.resolve("configs");
+        clickGuiSettings = modules.find(ClickGUI.class).orElseThrow();
+        clickGui = new ClickGuiConfig(directory.resolve("clickgui.json"), clickGuiSettings);
+    }
+
     public static void init() {
         if (instance == null) {
             Path directory = FabricLoader.getInstance().getConfigDir().resolve(SpectrumClient.MOD_ID);
@@ -81,15 +91,6 @@ public final class ConfigManager {
             instance.saveActiveAndLog();
             instance.saveClickGuiAndLog(false);
         }
-    }
-
-    private ConfigManager(Path directory, ModuleManager modules) {
-        this.modules = modules;
-        activeFile = directory.resolve("config.json");
-        clientFile = directory.resolve("client.json");
-        savedConfigs = directory.resolve("configs");
-        clickGuiSettings = modules.find(ClickGUI.class).orElseThrow();
-        clickGui = new ClickGuiConfig(directory.resolve("clickgui.json"), clickGuiSettings);
     }
 
     public char prefix() {
@@ -213,7 +214,8 @@ public final class ConfigManager {
             List<Runnable> updates = new ArrayList<>();
             for (SettingGroup group : module.groups()) {
                 for (Setting<?> setting : group.settings()) {
-                    var decoded = SettingsJsonCodec.decode(setting, settings.get(setting.id()));
+                    final SettingsJsonCodec.Decoded<Runnable> decoded =
+                            SettingsJsonCodec.decode(setting, settings.get(setting.id()));
                     malformed |= decoded.malformed();
                     updates.add(decoded.value());
                 }
@@ -221,7 +223,8 @@ public final class ConfigManager {
             Keybind keybind = Keybind.UNBOUND;
             boolean enabled = false;
             if (module.isToggleable()) {
-                var bind = SettingsJsonCodec.decodeKeybind(entry.get("keybind"), Keybind.UNBOUND);
+                final SettingsJsonCodec.Decoded<Keybind> bind =
+                        SettingsJsonCodec.decodeKeybind(entry.get("keybind"), Keybind.UNBOUND);
                 malformed |= bind.malformed();
                 keybind = bind.value();
                 enabled = module.enabledByDefault();
@@ -336,7 +339,7 @@ public final class ConfigManager {
     }
 
     private static void mergeChanges(JsonObject original, JsonObject changes) {
-        for (var entry : changes.entrySet()) {
+        for (final Map.Entry<String, JsonElement> entry : changes.entrySet()) {
             String key = entry.getKey();
             JsonElement value = entry.getValue();
             if (value instanceof JsonObject updated && original.get(key) instanceof JsonObject existing) {

@@ -75,7 +75,7 @@ abstract class SliderControl<T extends Number & Comparable<T>> extends SettingCo
         float labelWidth = layout.lowerX() - x - 6;
         float baseline = editorY() + FontRenderer.baseline(TEXT_SIZE, FontRenderer.Weight.REGULAR, valueHeight);
         if (labelWidth > 0) {
-            try (var clip = paint.clip(x, editorY(), labelWidth, valueHeight)) {
+            try (final GuiCanvas.Clip clip = paint.clip(x, editorY(), labelWidth, valueHeight)) {
                 paint.text(setting().displayName(), x, baseline, TEXT_SIZE, FontRenderer.Weight.REGULAR, TEXT);
             }
         }
@@ -105,9 +105,13 @@ abstract class SliderControl<T extends Number & Comparable<T>> extends SettingCo
             drawThumb(paint, lowerX, true);
         } else {
             drawThumb(paint, lowerX, trackFocus == Endpoint.LOWER);
-            if (upperEditor != null) drawThumb(paint, upperX, trackFocus == Endpoint.UPPER);
+            if (upperEditor != null) {
+                drawThumb(paint, upperX, trackFocus == Endpoint.UPPER);
+            }
         }
-        if (dragging || trackContains(mouseX, mouseY)) paint.cursor(CursorTypes.RESIZE_EW);
+        if (dragging || trackContains(mouseX, mouseY)) {
+            paint.cursor(CursorTypes.RESIZE_EW);
+        }
     }
 
     @Override
@@ -140,7 +144,9 @@ abstract class SliderControl<T extends Number & Comparable<T>> extends SettingCo
         Endpoint hit = valueEndpoint(mouseX, mouseY);
         boolean track = trackContains(mouseX, mouseY);
         if (button == InputConstants.MOUSE_BUTTON_RIGHT && contains(mouseX, mouseY)) {
-            if (hit == null) hit = track ? nearest(mouseX) : focusedEndpoint;
+            if (hit == null) {
+                hit = track ? nearest(mouseX) : focusedEndpoint;
+            }
             beginEditor(context, hit);
             return true;
         }
@@ -150,7 +156,9 @@ abstract class SliderControl<T extends Number & Comparable<T>> extends SettingCo
             return true;
         }
         if (!track) return false;
-        if (active != null) active.blur(context);
+        if (active != null) {
+            active.blur(context);
+        }
         context.focus(this);
         context.capture(this);
         valueFocused = false;
@@ -161,8 +169,11 @@ abstract class SliderControl<T extends Number & Comparable<T>> extends SettingCo
         if (upperEditor == null || lowerX != thumbX(Endpoint.UPPER) || Math.abs(mouseX - lowerX) > TRACK_INSET) {
             dragEndpoint = focusedEndpoint = nearest(mouseX);
             float thumbOffset = thumbX(dragEndpoint) - mouseX;
-            if (Math.abs(thumbOffset) <= TRACK_INSET) dragOffset = thumbOffset;
-            else updateDrag(mouseX);
+            if (Math.abs(thumbOffset) <= TRACK_INSET) {
+                dragOffset = thumbOffset;
+            } else {
+                updateDrag(mouseX);
+            }
         }
         return true;
     }
@@ -185,11 +196,15 @@ abstract class SliderControl<T extends Number & Comparable<T>> extends SettingCo
             ValueEditor active = activeEditor();
             return active != null && active.mouseReleased(context, this, button);
         }
-        if (mouseX != lastDragX) updateDrag(mouseX);
+        if (mouseX != lastDragX) {
+            updateDrag(mouseX);
+        }
         Endpoint endpoint = dragEndpoint;
         T value = draft;
         endDrag(context);
-        if (value != null) commit(context, endpoint, value);
+        if (value != null) {
+            commit(context, endpoint, value);
+        }
         return true;
     }
 
@@ -214,7 +229,9 @@ abstract class SliderControl<T extends Number & Comparable<T>> extends SettingCo
             boolean backward = (modifiers & InputConstants.MOD_SHIFT) != 0;
             Endpoint next = backward ? Endpoint.LOWER : Endpoint.UPPER;
             if (next != focusedEndpoint) {
-                if (active != null) active.blur(context);
+                if (active != null) {
+                    active.blur(context);
+                }
                 focusedEndpoint = next;
                 valueFocused = false;
                 return true;
@@ -228,7 +245,9 @@ abstract class SliderControl<T extends Number & Comparable<T>> extends SettingCo
         if (dragging) return false;
         switch (key) {
             case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> {
-                if (!repeat) beginEditor(context, focusedEndpoint);
+                if (!repeat) {
+                    beginEditor(context, focusedEndpoint);
+                }
                 return true;
             }
             case InputConstants.KEY_LEFT, InputConstants.KEY_DOWN -> adjust(context, -1);
@@ -263,14 +282,18 @@ abstract class SliderControl<T extends Number & Comparable<T>> extends SettingCo
     @Override
     public void blur(Context context) {
         ValueEditor active = activeEditor();
-        if (active != null) active.blur(context);
+        if (active != null) {
+            active.blur(context);
+        }
         endDrag(context);
     }
 
     @Override
     public void cancel(Context context) {
         lowerEditor.cancel();
-        if (upperEditor != null) upperEditor.cancel();
+        if (upperEditor != null) {
+            upperEditor.cancel();
+        }
         endDrag(context);
     }
 
@@ -329,7 +352,9 @@ abstract class SliderControl<T extends Number & Comparable<T>> extends SettingCo
 
     private void beginEditor(Context context, Endpoint endpoint) {
         ValueEditor active = activeEditor();
-        if (active != null) active.blur(context);
+        if (active != null) {
+            active.blur(context);
+        }
         focusedEndpoint = endpoint;
         valueFocused = true;
         ValueEditor editor = endpoint == Endpoint.LOWER ? lowerEditor : upperEditor;
@@ -380,7 +405,9 @@ abstract class SliderControl<T extends Number & Comparable<T>> extends SettingCo
         editor.draw(paint, x, editorY(), width, valueHeight,
                 hovered || focused && valueFocused && focusedEndpoint == endpoint, false,
                 editor.editing() ? null : fitCaption(scale.caption(value(endpoint)), width - CAPTION_PADDING), true);
-        if (hovered) paint.cursor(editor.editing() ? CursorTypes.IBEAM : CursorTypes.POINTING_HAND);
+        if (hovered) {
+            paint.cursor(editor.editing() ? CursorTypes.IBEAM : CursorTypes.POINTING_HAND);
+        }
     }
 
     private static String fitCaption(String caption, float width) {

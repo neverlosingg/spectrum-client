@@ -12,6 +12,7 @@ import best.spectrum.client.mixin.TextInputManagerAccessor;
 import best.spectrum.client.module.input.BindCapture;
 import best.spectrum.client.module.input.ModuleInput;
 import best.spectrum.client.ui.clickgui.ClickGuiOverlay;
+import best.spectrum.client.ui.component.SettingControl.ImeBounds;
 import best.spectrum.client.util.animation.AnimationManager;
 import best.spectrum.client.util.render.GuiCanvas;
 import best.spectrum.client.util.render.GuiViewport;
@@ -40,6 +41,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import org.lwjgl.sdl.SDLKeyboard;
 
 import java.util.HashSet;
+import java.util.PrimitiveIterator.OfInt;
 import java.util.Set;
 
 import static best.spectrum.client.util.animation.AnimationManager.Motion.OVERLAY;
@@ -312,7 +314,7 @@ public final class ClickGuiController {
         }
         if (acceptsInput(minecraft)) {
             overlay.preedit(null);
-            var codepoints = text.codePoints().iterator();
+            final OfInt codepoints = text.codePoints().iterator();
             while (acceptsInput(minecraft) && codepoints.hasNext()) {
                 overlay.charTyped(new CharacterEvent(codepoints.nextInt()));
             }
@@ -525,7 +527,7 @@ public final class ClickGuiController {
         }
 
         void updateImeArea(GuiViewport viewport) {
-            var bounds = overlay.imeBounds();
+            final ImeBounds bounds = overlay.imeBounds();
             if (bounds != null) {
                 double guiScale = viewport.pixelScale() / minecraft.getWindow().getGuiScale();
                 minecraft.textInputManager().setTextInputArea(

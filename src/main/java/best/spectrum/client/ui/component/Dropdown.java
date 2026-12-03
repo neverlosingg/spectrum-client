@@ -15,8 +15,8 @@ import best.spectrum.client.module.setting.RegistrySetting;
 import best.spectrum.client.module.setting.Setting;
 import best.spectrum.client.util.animation.AnimationManager.Motion;
 import best.spectrum.client.util.render.GuiCanvas;
-import best.spectrum.client.util.render.font.FontRenderer.Weight;
 import best.spectrum.client.util.render.font.FontRenderer;
+import best.spectrum.client.util.render.font.FontRenderer.Weight;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.core.Registry;
 import net.minecraft.network.chat.Component;
@@ -29,7 +29,24 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
-import static com.mojang.blaze3d.platform.InputConstants.*;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_DOWN;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_END;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_HOME;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_LEFT;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_PAGEDOWN;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_PAGEUP;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_RETURN;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_SPACE;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_TAB;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_UP;
+import static com.mojang.blaze3d.platform.InputConstants.MOD_ALT;
+import static com.mojang.blaze3d.platform.InputConstants.MOD_CONTROL;
+import static com.mojang.blaze3d.platform.InputConstants.MOD_SHIFT;
+import static com.mojang.blaze3d.platform.InputConstants.MOD_SUPER;
+import static com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
 
 public final class Dropdown<T> extends SettingControl {
     private static final int MAX_ROWS = 5;
@@ -71,6 +88,21 @@ public final class Dropdown<T> extends SettingControl {
     private String summary = "Select";
     private T summaryValue;
 
+    private Dropdown(Setting<T> single, Setting<Set<T>> multiple, List<T> choices, Registry<T> registry,
+            ClickGuiState.ChoiceList state, boolean expanded) {
+        super(single != null ? single : multiple);
+        this.single = single;
+        this.multiple = multiple;
+        this.choices = choices;
+        this.registry = registry;
+        this.expanded = expanded;
+        reveal = expanded ? 1 : 0;
+        if (state != null) {
+            filter.set(registry == null ? "" : state.filter());
+            firstRow = (int) Math.round(state.scroll());
+        }
+    }
+
     public static Dropdown<?> create(Setting<?> setting, ClickGuiState.ChoiceList state, boolean expanded) {
         return switch (setting) {
             case EnumSetting<?> value -> forEnum(value, state, expanded);
@@ -99,21 +131,6 @@ public final class Dropdown<T> extends SettingControl {
     private static <T> Dropdown<T> forRegistrySet(RegistryMultiSelectSetting<T> setting,
             ClickGuiState.ChoiceList state, boolean expanded) {
         return new Dropdown<>(null, setting, setting.choices(), setting.registry(), state, expanded);
-    }
-
-    private Dropdown(Setting<T> single, Setting<Set<T>> multiple, List<T> choices, Registry<T> registry,
-            ClickGuiState.ChoiceList state, boolean expanded) {
-        super(single != null ? single : multiple);
-        this.single = single;
-        this.multiple = multiple;
-        this.choices = choices;
-        this.registry = registry;
-        this.expanded = expanded;
-        reveal = expanded ? 1 : 0;
-        if (state != null) {
-            filter.set(registry == null ? "" : state.filter());
-            firstRow = (int) Math.round(state.scroll());
-        }
     }
 
     @Override
@@ -216,7 +233,7 @@ public final class Dropdown<T> extends SettingControl {
         if (visibleHeight <= 0) {
             return;
         }
-        try (var ignored = paint.clip(x, panelY, width, visibleHeight)) {
+        try (final GuiCanvas.Clip ignored = paint.clip(x, panelY, width, visibleHeight)) {
             frame(paint, x, panelY, width, panelHeight(), false);
             if (registry != null) {
                 boolean hovered = expanded && mouseY < panelY + visibleHeight && hitFilter(mouseX, mouseY);
@@ -319,7 +336,7 @@ public final class Dropdown<T> extends SettingControl {
         if (width <= 0) {
             return;
         }
-        try (var ignored = paint.clip(x, y, width, height)) {
+        try (final GuiCanvas.Clip ignored = paint.clip(x, y, width, height)) {
             paint.text(fit(label, width), x, y + FontRenderer.baseline(TEXT_SIZE, Weight.REGULAR, height),
                     TEXT_SIZE, Weight.REGULAR, color);
         }

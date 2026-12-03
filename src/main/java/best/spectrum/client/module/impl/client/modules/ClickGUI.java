@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: CC-BY-NC-SA-4.0
  */
 
-package best.spectrum.client.module.impl.client;
+package best.spectrum.client.module.impl.client.modules;
 
 import best.spectrum.client.module.Module;
 import best.spectrum.client.module.setting.BooleanSetting;
@@ -27,7 +27,7 @@ public final class ClickGUI extends Module {
             .build();
 
     public ClickGUI() {
-        super("ClickGUI", "Set the board scale, animations, and where the ClickGUI can open.", Capability.SETTINGS_ONLY);
+        super("ClickGUI", "Configure the ClickGUI", Capability.SETTINGS_ONLY);
         addGroup(SettingGroup.builder("appearance").add(scale).add(animations).build());
         addGroup(SettingGroup.builder("behavior").add(openAnywhere).build());
     }

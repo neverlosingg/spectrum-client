@@ -21,7 +21,7 @@ record SettingName(String id, String displayName) {
             throw new IllegalArgumentException("Expected hyphen-separated alphanumeric tokens: " + key);
         }
 
-        var displayName = new StringJoiner(" ");
+        final StringJoiner displayName = new StringJoiner(" ");
         for (String token : key.split("-")) {
             displayName.add(Character.toUpperCase(token.charAt(0)) + token.substring(1));
         }

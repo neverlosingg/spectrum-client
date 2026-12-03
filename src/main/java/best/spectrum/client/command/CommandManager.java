@@ -7,8 +7,8 @@
 
 package best.spectrum.client.command;
 
-import best.spectrum.client.command.impl.ConfigCommand;
 import best.spectrum.client.command.impl.BindCommand;
+import best.spectrum.client.command.impl.ConfigCommand;
 import best.spectrum.client.command.impl.SettingsCommand;
 import best.spectrum.client.command.impl.ToggleCommand;
 import best.spectrum.client.config.ConfigManager;

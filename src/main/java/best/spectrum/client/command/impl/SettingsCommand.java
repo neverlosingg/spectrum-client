@@ -11,7 +11,21 @@ import best.spectrum.client.command.ClientCommand;
 import best.spectrum.client.config.ConfigManager;
 import best.spectrum.client.module.Module;
 import best.spectrum.client.module.ModuleManager;
-import best.spectrum.client.module.setting.*;
+import best.spectrum.client.module.setting.BooleanSetting;
+import best.spectrum.client.module.setting.ColorSetting;
+import best.spectrum.client.module.setting.DoubleSetting;
+import best.spectrum.client.module.setting.EnumMultiSelectSetting;
+import best.spectrum.client.module.setting.EnumSetting;
+import best.spectrum.client.module.setting.FloatSetting;
+import best.spectrum.client.module.setting.IntSetting;
+import best.spectrum.client.module.setting.KeybindSetting;
+import best.spectrum.client.module.setting.LongSetting;
+import best.spectrum.client.module.setting.NumericRange;
+import best.spectrum.client.module.setting.RangeSetting;
+import best.spectrum.client.module.setting.RegistryMultiSelectSetting;
+import best.spectrum.client.module.setting.RegistrySetting;
+import best.spectrum.client.module.setting.Setting;
+import best.spectrum.client.module.setting.TextSetting;
 import best.spectrum.client.util.ChatFormatter;
 import best.spectrum.client.util.color.Rgba;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -89,7 +103,9 @@ public final class SettingsCommand implements ClientCommand {
     private static void apply(Setting<?> setting, String input) {
         switch (setting) {
             case BooleanSetting s -> {
-                if (!input.equalsIgnoreCase("true") && !input.equalsIgnoreCase("false")) throw new IllegalArgumentException();
+                if (!input.equalsIgnoreCase("true") && !input.equalsIgnoreCase("false")) {
+                    throw new IllegalArgumentException();
+                }
                 s.set(Boolean.parseBoolean(input));
             }
             case TextSetting s -> s.set(input);
@@ -100,7 +116,9 @@ public final class SettingsCommand implements ClientCommand {
             case DoubleSetting s -> s.set(Double.parseDouble(input));
             case RangeSetting s -> {
                 String[] parts = input.split(",", -1);
-                if (parts.length != 2) throw new IllegalArgumentException();
+                if (parts.length != 2) {
+                    throw new IllegalArgumentException();
+                }
                 s.set(new NumericRange(Double.parseDouble(parts[0].trim()), Double.parseDouble(parts[1].trim())));
             }
             case KeybindSetting s -> throw new IllegalArgumentException();
@@ -126,7 +144,9 @@ public final class SettingsCommand implements ClientCommand {
 
     private static <T> T registryValue(Registry<T> registry, List<T> choices, String input) {
         Identifier id = Identifier.tryParse(input.trim());
-        if (id == null) throw new IllegalArgumentException();
+        if (id == null) {
+            throw new IllegalArgumentException();
+        }
         return choices.stream().filter(value -> id.equals(registry.getKey(value))).findFirst()
                 .orElseThrow(IllegalArgumentException::new);
     }

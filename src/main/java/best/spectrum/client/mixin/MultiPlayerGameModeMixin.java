@@ -30,14 +30,14 @@ abstract class MultiPlayerGameModeMixin {
         }
 
         EventManager events = EventManager.getInstance();
-        AttackEvent.PRE event = new AttackEvent.PRE(localPlayer, target);
+        AttackEvent.Pre event = new AttackEvent.Pre(localPlayer, target);
         events.post(event);
         if (event.isCancelled()) {
             return;
         }
 
         original.call(player, target);
-        events.post(new AttackEvent.POST(localPlayer, target));
+        events.post(new AttackEvent.Post(localPlayer, target));
     }
 
     @WrapMethod(method = "useItem")
@@ -48,14 +48,14 @@ abstract class MultiPlayerGameModeMixin {
         }
 
         EventManager events = EventManager.getInstance();
-        UseItemEvent.PRE event = new UseItemEvent.PRE(localPlayer, hand);
+        UseItemEvent.Pre event = new UseItemEvent.Pre(localPlayer, hand);
         events.post(event);
         if (event.isCancelled()) {
             return InteractionResult.FAIL;
         }
 
         InteractionResult result = original.call(player, hand);
-        events.post(new UseItemEvent.POST(localPlayer, hand, result));
+        events.post(new UseItemEvent.Post(localPlayer, hand, result));
         return result;
     }
 }

@@ -25,7 +25,9 @@ final class Checkbox extends SettingControl {
     @Override
     public void draw(GuiCanvas paint, Context context, float mouseX, float mouseY) {
         boolean hovered = contains(mouseX, mouseY);
-        if (hovered) paint.cursor(CursorTypes.POINTING_HAND);
+        if (hovered) {
+            paint.cursor(CursorTypes.POINTING_HAND);
+        }
         float side = paint.snap(12);
         float checkX = x + width - side;
         float checkY = y + (ROW_HEIGHT - side) / 2;
@@ -46,7 +48,9 @@ final class Checkbox extends SettingControl {
     @Override
     public boolean keyPressed(Context context, int key, int modifiers, boolean repeat) {
         if (key != InputConstants.KEY_SPACE) return false;
-        if (!repeat) toggle(context);
+        if (!repeat) {
+            toggle(context);
+        }
         return true;
     }
 

@@ -12,6 +12,7 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -48,7 +49,7 @@ public final class MovementPath {
         BlockPos min = BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ);
         BlockPos max = BlockPos.containing(bounds.maxX, bounds.maxY, bounds.maxZ);
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
-            var fluid = level.getFluidState(pos);
+            final FluidState fluid = level.getFluidState(pos);
             if (!fluid.isEmpty() && !fluid.is(FluidTags.WATER)
                     && start.collidedAlongVector(movement, fluid.getShape(level, pos)
                     .move(pos.getX(), pos.getY(), pos.getZ()).toAabbs())) {

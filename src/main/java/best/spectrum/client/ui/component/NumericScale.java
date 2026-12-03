@@ -118,7 +118,9 @@ final class NumericScale<T extends Number & Comparable<T>> {
 
     private static BigDecimal whole(BigDecimal value) {
         BigDecimal stripped = value.stripTrailingZeros();
-        if (stripped.scale() > 0) throw new ArithmeticException("Fractional number");
+        if (stripped.scale() > 0) {
+            throw new ArithmeticException("Fractional number");
+        }
         return stripped;
     }
 

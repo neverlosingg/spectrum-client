@@ -8,6 +8,7 @@
 package best.spectrum.client.util.render.font;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
@@ -15,15 +16,19 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.font.TextRenderable;
+import net.minecraft.client.gui.font.glyphs.BakedGlyph;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.pipeline.variant.GuiRenderPipelineVariant;
+import net.minecraft.client.renderer.state.WindowRenderState;
 import net.minecraft.client.renderer.state.gui.GlyphRenderState;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.joml.Matrix3x2f;
+import org.lwjgl.PointerBuffer;
 import org.lwjgl.system.MemoryStack;
 
 import java.util.ArrayList;
@@ -59,8 +64,8 @@ public final class FontRenderer {
     private final GlyphAtlas atlas = new GlyphAtlas();
 
     private FontRenderer() {
-        try (var stack = MemoryStack.stackPush()) {
-            var pointer = stack.mallocPointer(1);
+        try (final MemoryStack stack = MemoryStack.stackPush()) {
+            final PointerBuffer pointer = stack.mallocPointer(1);
             FreeTypeFace.check(FT_Init_FreeType(pointer), "initialize");
             library = pointer.get(0);
         }
@@ -108,7 +113,7 @@ public final class FontRenderer {
             if (glyph != null) {
                 advance += glyph.advance();
             } else {
-                var fallback = MinecraftGlyphs.find(codepoint);
+                final BakedGlyph fallback = MinecraftGlyphs.find(codepoint);
                 advance += fallback == null ? face.missing().advance()
                         : MinecraftGlyphs.advance(fallback, weight == Weight.BOLD);
             }
@@ -132,7 +137,7 @@ public final class FontRenderer {
 
         FreeTypeFace face = font().face(weight);
         float advance = 0;
-        var bounds = new Bounds();
+        final Bounds bounds = new Bounds();
         int count = 0;
         for (int i = 0; i < text.length();) {
             int codepoint = text.codePointAt(i);
@@ -143,9 +148,9 @@ public final class FontRenderer {
             FreeTypeFace.Metrics glyph = face.metrics(codepoint);
             float penX = advance * size + count++ * letterSpacing;
             if (glyph == null) {
-                var fallback = MinecraftGlyphs.find(codepoint);
+                final BakedGlyph fallback = MinecraftGlyphs.find(codepoint);
                 if (fallback != null) {
-                    var visible = MinecraftGlyphs.renderable(fallback, weight == Weight.BOLD, 0xFFFFFFFF);
+                    final TextRenderable visible = MinecraftGlyphs.renderable(fallback, weight == Weight.BOLD, 0xFFFFFFFF);
                     if (visible != null) {
                         float scale = MinecraftGlyphs.logicalScale(size);
                         bounds.include(penX + visible.left() * scale, visible.top() * scale,
@@ -178,10 +183,10 @@ public final class FontRenderer {
             return;
         }
 
-        var pose = new Matrix3x2f(graphics.pose());
-        var renderer = Minecraft.getInstance().gameRenderer;
-        var window = renderer.gameRenderState().windowRenderState;
-        var target = renderer.mainRenderTarget();
+        final Matrix3x2f pose = new Matrix3x2f(graphics.pose());
+        final GameRenderer renderer = Minecraft.getInstance().gameRenderer;
+        final WindowRenderState window = renderer.gameRenderState().windowRenderState;
+        final RenderTarget target = renderer.mainRenderTarget();
         int guiWidth = graphics.guiWidth();
         int guiHeight = graphics.guiHeight();
         // The secondary GUI exposes the framebuffer extent. Vanilla divides that extent by GUI scale.
@@ -221,14 +226,14 @@ public final class FontRenderer {
             FreeTypeFace.Metrics metrics = face.metrics(codepoint);
             float penX = x + advance * size + count++ * letterSpacing;
             if (metrics == null) {
-                var fallback = MinecraftGlyphs.find(codepoint);
+                final BakedGlyph fallback = MinecraftGlyphs.find(codepoint);
                 if (fallback != null) {
-                    var visible = MinecraftGlyphs.renderable(fallback, weight == Weight.BOLD, argb);
+                    final TextRenderable visible = MinecraftGlyphs.renderable(fallback, weight == Weight.BOLD, argb);
                     if (visible != null) {
                         submitBatches(graphics, pose, batches, argb, scissor, clip);
                         batches.clear();
                         float scale = MinecraftGlyphs.logicalScale(size);
-                        var glyphPose = new Matrix3x2f(pose).translate(penX, baselineY).scale(scale);
+                        final Matrix3x2f glyphPose = new Matrix3x2f(pose).translate(penX, baselineY).scale(scale);
                         submitMinecraftGlyph(graphics, glyphPose, visible, scissor, clip);
                     }
                     advance += MinecraftGlyphs.advance(fallback, weight == Weight.BOLD);
@@ -241,7 +246,7 @@ public final class FontRenderer {
                 Placement horizontal = placement(penX, densityX, offsetX, axisAligned);
                 GlyphAtlas.Glyph glyph = font.atlas.get(face, metrics, emX, emY, horizontal.phase, vertical.phase);
                 if (glyph != null) {
-                    var quad = new Quad(horizontal.origin + glyph.left() / densityX,
+                    final Quad quad = new Quad(horizontal.origin + glyph.left() / densityX,
                             vertical.origin + glyph.top() / densityY, glyph.width() / densityX,
                             glyph.height() / densityY, glyph.u0(), glyph.v0(), glyph.u1(), glyph.v1());
                     batches.computeIfAbsent(glyph.page(), Batch::new).add(quad, pose);
@@ -266,12 +271,12 @@ public final class FontRenderer {
     private static void submitMinecraftGlyph(GuiGraphicsExtractor graphics, Matrix3x2f glyphPose,
                                              TextRenderable renderable, ScreenRectangle scissor,
                                              ScreenRectangle clip) {
-        var glyphBounds = new Bounds();
+        final Bounds glyphBounds = new Bounds();
         glyphBounds.includeTransformed(renderable.left(), renderable.top(), renderable.right() - renderable.left(),
                 renderable.bottom() - renderable.top(), glyphPose);
         ScreenRectangle bounds = glyphBounds.clip(clip);
         if (bounds != null) {
-            var glyph = new GlyphRenderState(glyphPose, renderable, scissor);
+            final GlyphRenderState glyph = new GlyphRenderState(glyphPose, renderable, scissor);
             graphics.guiRenderState.addGuiElement(new MinecraftGlyphs.BoundedGlyph(glyph, bounds));
         }
     }

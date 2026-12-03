@@ -12,11 +12,11 @@ import net.minecraft.client.player.LocalPlayer;
 public sealed interface JumpEvent {
     LocalPlayer player();
 
-    final class PRE implements JumpEvent, ICancellable {
+    final class Pre implements JumpEvent, ICancellable {
         private final LocalPlayer player;
         private boolean cancelled;
 
-        public PRE(LocalPlayer player) {
+        public Pre(LocalPlayer player) {
             this.player = player;
         }
 
@@ -36,6 +36,6 @@ public sealed interface JumpEvent {
         }
     }
 
-    record POST(LocalPlayer player) implements JumpEvent {
+    record Post(LocalPlayer player) implements JumpEvent {
     }
 }

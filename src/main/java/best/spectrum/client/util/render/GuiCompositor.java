@@ -35,9 +35,9 @@ public final class GuiCompositor implements AutoCloseable {
                        Consumer<GuiCanvas> extract) {
         Window window = minecraft.getWindow();
         TextureSetup backdrop = blur.capture(gameRenderer.mainRenderTarget(), window.getPixelDensity());
-        var viewport = GuiViewport.of(window, scalePercent);
+        final GuiViewport viewport = GuiViewport.of(window, scalePercent);
         FontRenderer.beginFrame();
-        var graphics = new PixelGraphics(minecraft, state,
+        final PixelGraphics graphics = new PixelGraphics(minecraft, state,
                 Math.round(viewport.designX(minecraft.mouseHandler.getScaledXPos(window)) * viewport.pixelScale()),
                 Math.round(viewport.designY(minecraft.mouseHandler.getScaledYPos(window)) * viewport.pixelScale()));
         extract.accept(new GuiCanvas(graphics, viewport, backdrop));

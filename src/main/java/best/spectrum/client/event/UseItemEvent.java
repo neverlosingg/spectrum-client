@@ -16,12 +16,12 @@ public sealed interface UseItemEvent {
 
     InteractionHand hand();
 
-    final class PRE implements UseItemEvent, ICancellable {
+    final class Pre implements UseItemEvent, ICancellable {
         private final LocalPlayer player;
         private final InteractionHand hand;
         private boolean cancelled;
 
-        public PRE(LocalPlayer player, InteractionHand hand) {
+        public Pre(LocalPlayer player, InteractionHand hand) {
             this.player = player;
             this.hand = hand;
         }
@@ -47,6 +47,6 @@ public sealed interface UseItemEvent {
         }
     }
 
-    record POST(LocalPlayer player, InteractionHand hand, InteractionResult result) implements UseItemEvent {
+    record Post(LocalPlayer player, InteractionHand hand, InteractionResult result) implements UseItemEvent {
     }
 }

@@ -15,12 +15,12 @@ public sealed interface AttackEvent {
 
     Entity target();
 
-    final class PRE implements AttackEvent, ICancellable {
+    final class Pre implements AttackEvent, ICancellable {
         private final LocalPlayer player;
         private final Entity target;
         private boolean cancelled;
 
-        public PRE(LocalPlayer player, Entity target) {
+        public Pre(LocalPlayer player, Entity target) {
             this.player = player;
             this.target = target;
         }
@@ -46,6 +46,6 @@ public sealed interface AttackEvent {
         }
     }
 
-    record POST(LocalPlayer player, Entity target) implements AttackEvent {
+    record Post(LocalPlayer player, Entity target) implements AttackEvent {
     }
 }

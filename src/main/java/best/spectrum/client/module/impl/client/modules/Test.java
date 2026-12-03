@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: CC-BY-NC-SA-4.0
  */
 
-package best.spectrum.client.module.impl.client;
+package best.spectrum.client.module.impl.client.modules;
 
 import best.spectrum.client.module.Module;
 import best.spectrum.client.module.setting.BooleanSetting;
@@ -30,8 +30,8 @@ import net.minecraft.world.level.block.Blocks;
 
 import java.util.Set;
 
-final class Test extends Module {
-    Test() {
+public final class Test extends Module {
+    public Test() {
         super("Test", "Try Spectrum settings, from numeric sliders and registry selections to the RGBA color picker.");
         addGroup(SettingGroup.builder("color")
                 .add(ColorSetting.builder("tint").defaultValue(new Rgba(150, 204, 245, 204))

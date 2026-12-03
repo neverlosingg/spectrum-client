@@ -19,6 +19,7 @@ import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.item.component.KineticWeapon;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -406,7 +407,7 @@ final class SpearKillPathing {
             return false;
         }
 
-        var blockHit = player.level().clipIncludingBorder(new ClipContext(eyes, to, ClipContext.Block.COLLIDER,
+        final BlockHitResult blockHit = player.level().clipIncludingBorder(new ClipContext(eyes, to, ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE, player));
         if (blockHit.getType() == HitResult.Type.MISS) {
             return true;

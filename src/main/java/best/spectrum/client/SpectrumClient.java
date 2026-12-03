@@ -14,7 +14,8 @@ import org.slf4j.LoggerFactory;
 
 public final class SpectrumClient implements ClientModInitializer {
     public static final String MOD_ID = "spectrum";
-    public static final String MOD_VERSION = FabricLoader.getInstance().getModContainer(SpectrumClient.MOD_ID).orElseThrow().getMetadata().getVersion().getFriendlyString();
+    private static final String MOD_VERSION = FabricLoader.getInstance()
+            .getModContainer(SpectrumClient.MOD_ID).orElseThrow().getMetadata().getVersion().getFriendlyString();
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     @Override

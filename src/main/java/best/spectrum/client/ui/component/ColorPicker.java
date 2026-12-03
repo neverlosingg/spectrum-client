@@ -18,7 +18,22 @@ import java.util.EnumMap;
 import static best.spectrum.client.util.animation.AnimationManager.Motion.REVEAL;
 import static best.spectrum.client.util.render.font.FontRenderer.Weight.MEDIUM;
 import static best.spectrum.client.util.render.font.FontRenderer.Weight.REGULAR;
-import static com.mojang.blaze3d.platform.InputConstants.*;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_DOWN;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_END;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_HOME;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_LEFT;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_PAGEDOWN;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_PAGEUP;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_RETURN;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_SPACE;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_TAB;
+import static com.mojang.blaze3d.platform.InputConstants.KEY_UP;
+import static com.mojang.blaze3d.platform.InputConstants.MOD_SHIFT;
+import static com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
+import static com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
 
 final class ColorPicker extends SettingControl {
     private static final float SURFACE_TOP = ROW_HEIGHT + 4;
@@ -138,14 +153,16 @@ final class ColorPicker extends SettingControl {
         }
         if (reveal <= 0) return;
 
-        try (var clip = paint.clip(x, y + ROW_HEIGHT, width, height() - ROW_HEIGHT)) {
+        try (final GuiCanvas.Clip clip = paint.clip(x, y + ROW_HEIGHT, width, height() - ROW_HEIGHT)) {
             drawPlane(paint, shown, focused && focusedPart == Part.PLANE);
             drawHue(paint, shown, focused && focusedPart == Part.HUE);
             for (int channel = 0; channel < TRACKS.length; channel++) {
                 drawChannel(paint, shown.rgba(), channel, focused && focusedPart == TRACKS[channel]);
                 drawEditor(paint, VALUES[channel], shown, mouseX, mouseY, false);
             }
-            if (editing == Part.DEGREES) drawDegrees(paint, shown, mouseX, mouseY);
+            if (editing == Part.DEGREES) {
+                drawDegrees(paint, shown, mouseX, mouseY);
+            }
         }
     }
 
@@ -219,7 +236,9 @@ final class ColorPicker extends SettingControl {
     private void drawChannel(GuiCanvas paint, Rgba rgba, int channel, boolean focused) {
         Bounds row = bounds(TRACKS[channel]);
         Bounds ramp = new Bounds(row.x, row.y + (row.height - 7) / 2, row.width, 7).snapped(paint);
-        if (channel == 3) checkerboard(paint, ramp);
+        if (channel == 3) {
+            checkerboard(paint, ramp);
+        }
         int low = replaceChannel(rgba, channel, 0).argb();
         int high = replaceChannel(rgba, channel, 255).argb();
         if (channel != 3) {
@@ -291,12 +310,16 @@ final class ColorPicker extends SettingControl {
         if (button == MOUSE_BUTTON_RIGHT) {
             Part precise = part == Part.HUE ? Part.DEGREES : part.channel >= 0 ? VALUES[part.channel] : part;
             if (!precise.isEditor()) return false;
-            if (editing != precise) beginDraft(context, precise, true);
+            if (editing != precise) {
+                beginDraft(context, precise, true);
+            }
             return true;
         }
         if (part.isEditor()) {
             if (part == Part.DEGREES && !bounds(part).hit(mouseX, mouseY)) return true;
-            if (editing != part) beginDraft(context, part, false);
+            if (editing != part) {
+                beginDraft(context, part, false);
+            }
             layoutEditor(part);
             return editors.get(part).mousePressed(context, this, mouseX, mouseY, button, modifiers);
         }
@@ -318,7 +341,9 @@ final class ColorPicker extends SettingControl {
     @Override
     public boolean mouseDragged(Context context, float mouseX, float mouseY, int button, int modifiers) {
         if (dragging != null) {
-            if (button == MOUSE_BUTTON_LEFT) pick(mouseX, mouseY);
+            if (button == MOUSE_BUTTON_LEFT) {
+                pick(mouseX, mouseY);
+            }
             return true;
         }
         if (editing == null || button != MOUSE_BUTTON_LEFT) return false;
@@ -332,7 +357,9 @@ final class ColorPicker extends SettingControl {
             pick(mouseX, mouseY);
             ColorPickerValue next = preview;
             stopDrag(context);
-            if (setCommitted(next)) context.commit();
+            if (setCommitted(next)) {
+                context.commit();
+            }
             return true;
         }
         return editing != null && editors.get(editing).mouseReleased(context, this, button);
@@ -341,7 +368,9 @@ final class ColorPicker extends SettingControl {
     @Override
     public boolean keyPressed(Context context, int key, int modifiers, boolean repeat) {
         if (dragging != null) {
-            if (key == KEY_ESCAPE) stopDrag(context);
+            if (key == KEY_ESCAPE) {
+                stopDrag(context);
+            }
             return true;
         }
         if (key == KEY_TAB) return tab(context, (modifiers & MOD_SHIFT) != 0);
@@ -363,7 +392,9 @@ final class ColorPicker extends SettingControl {
         boolean activate = key == KEY_RETURN || key == KEY_NUMPADENTER || key == KEY_SPACE;
         if (focusedPart == Part.DISCLOSURE) {
             if (!activate && key != KEY_LEFT && key != KEY_RIGHT) return false;
-            if (!repeat) expanded = activate ? !expanded : key == KEY_RIGHT;
+            if (!repeat) {
+                expanded = activate ? !expanded : key == KEY_RIGHT;
+            }
             return true;
         }
         if (!expanded) return false;
@@ -377,7 +408,9 @@ final class ColorPicker extends SettingControl {
 
         ColorPickerValue next = focusedPart == Part.PLANE ? adjustPlane(key, modifiers) : adjustSlider(key);
         if (next == null) return false;
-        if (color.isValid(next.rgba()) && setCommitted(next)) context.commit();
+        if (color.isValid(next.rgba()) && setCommitted(next)) {
+            context.commit();
+        }
         return true;
     }
 
@@ -433,7 +466,9 @@ final class ColorPicker extends SettingControl {
 
     private void focusPart(Context context, Part part) {
         focusedPart = part;
-        if (part.isEditor()) beginDraft(context, part, true);
+        if (part.isEditor()) {
+            beginDraft(context, part, true);
+        }
     }
 
     private void beginDraft(Context context, Part part, boolean selectAll) {
@@ -467,7 +502,9 @@ final class ColorPicker extends SettingControl {
         if (part == Part.HEX && ColorPickerValue.hexDigits(text).length() < 6) return;
         try {
             ColorPickerValue next = parseDraft(part, text);
-            if (color.isValid(next.rgba())) preview = next;
+            if (color.isValid(next.rgba())) {
+                preview = next;
+            }
         } catch (IllegalArgumentException ignored) {
             // Keep the last valid preview while the draft is incomplete.
         }
@@ -496,7 +533,9 @@ final class ColorPicker extends SettingControl {
             default -> base.withRgba(replaceChannel(base.rgba(), dragging.channel,
                     (int) Math.round(255 * fraction(mouseX, area.x + 2.5f, area.width - 5))));
         };
-        if (color.isValid(next.rgba())) preview = next;
+        if (color.isValid(next.rgba())) {
+            preview = next;
+        }
     }
 
     private void stopDrag(Context context) {
@@ -553,7 +592,9 @@ final class ColorPicker extends SettingControl {
 
     private boolean setCommitted(ColorPickerValue next) {
         boolean changed = !color.get().equals(next.rgba());
-        if (changed) color.set(next.rgba());
+        if (changed) {
+            color.set(next.rgba());
+        }
         committed = next;
         return changed;
     }
@@ -598,7 +639,9 @@ final class ColorPicker extends SettingControl {
             case DEGREES -> new Bounds(hueX - BYTE_WIDTH - 20, surfaceY + 4, BYTE_WIDTH, 16);
             default -> {
                 float channelY = y + CHANNEL_TOP + part.channel * CHANNEL_HEIGHT;
-                if (part.isEditor()) yield new Bounds(x + width - BYTE_WIDTH, channelY, BYTE_WIDTH, CHANNEL_HEIGHT);
+                if (part.isEditor()) {
+                    yield new Bounds(x + width - BYTE_WIDTH, channelY, BYTE_WIDTH, CHANNEL_HEIGHT);
+                }
                 yield new Bounds(x + 12, channelY, width - 12 - GAP - BYTE_WIDTH, CHANNEL_HEIGHT);
             }
         };
