@@ -4,12 +4,11 @@ on:
   push:
     branches: ['**']
 
-permissions:
-  contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Check out the pushed commit
         uses: actions/checkout@v7
@@ -25,9 +24,28 @@ jobs:
       - name: Build the client
         run: ./gradlew --no-daemon clean build
 
+      - name: Reserve a dev build number
+        id: dev-build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: credential.helper
+          GIT_CONFIG_VALUE_0: '!gh auth git-credential'
+        run: bash .github/scripts/reserve-dev-build-number.sh
+
+      - name: Number the dev JAR
+        env:
+          DEV_BUILD_NUMBER: ${{ steps.dev-build.outputs.number }}
+        run: |
+          shopt -s nullglob
+          for jar in build/libs/spectrum-client-*.jar; do
+            mv -- "$jar" "${jar%.jar}-dev-${DEV_BUILD_NUMBER}.jar"
+          done
+
       - name: Upload the client JAR
         uses: actions/upload-artifact@v7
         with:
-          name: spectrum-client
-          path: build/libs/spectrum-client-*.jar
+          name: spectrum-client-dev-${{ steps.dev-build.outputs.number }}
+          path: build/libs/spectrum-client-*-dev-${{ steps.dev-build.outputs.number }}.jar
           if-no-files-found: error
+          overwrite: true
