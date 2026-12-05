@@ -48,5 +48,6 @@ processResources {
 }
 
 jar {
+    archiveBaseName = "${project.name}-${minecraft_version}"
     from('LICENSE')
 }
