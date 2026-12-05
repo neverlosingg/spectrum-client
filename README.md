@@ -6,7 +6,7 @@ Free, source-available Minecraft utility mod by Spectrum Development.
 
 # Credits
 
-- [FabricMC](https://fabricmc.net/) - For their amazing mod loader and Fabric API.
+- [FabricMC](https://fabricmc.net/) - For their amazing mod loader and Fabric API
 
 # License
 
